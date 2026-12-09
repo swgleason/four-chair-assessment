@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { chairs } from "../content/chairs";
 import {
+  createChairContact,
+  deleteChairContact,
   fetchChairContacts,
-  upsertChairContact,
+  updateChairContact,
 } from "../lib/chairContactsService";
 import {
   createChairLink,
@@ -15,7 +17,13 @@ import { checkIsAdmin } from "../lib/participantAuth";
 import { fetchAllParticipantChairStates } from "../lib/participantTrackingService";
 import type { ChairNumber } from "../lib/scoring";
 import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
-import type { ChairContact } from "../types/chairContacts";
+import {
+  validateChairContactInput,
+  validateChairContactPatch,
+  type ChairContact,
+  type ChairContactInput,
+  type ChairContactPatch,
+} from "../types/chairContacts";
 import {
   validateChairLinkInput,
   type ChairLinkInput,
@@ -97,36 +105,17 @@ export function AdminDashboard({
   const [isPreviewing, setIsPreviewing] = useState(initialPreviewing);
 
   // Chair contacts state
-  const [contacts, setContacts] = useState<Record<number, ChairContact>>(() => {
-    const map: Record<number, ChairContact> = {};
-    if (initialContacts) {
-      for (const c of initialContacts) {
-        map[c.chair] = c;
-      }
-    }
-    return map;
-  });
-  const [contactEmail, setContactEmail] = useState(() => {
-    if (initialContacts) {
-      const match = initialContacts.find((c) => c.chair === initialSelectedChair);
-      return match?.contactEmail || "";
-    }
-    return "";
-  });
-  const [contactName, setContactName] = useState(() => {
-    if (initialContacts) {
-      const match = initialContacts.find((c) => c.chair === initialSelectedChair);
-      return match?.contactName || "";
-    }
-    return "";
-  });
-  const [contactIsEnabled, setContactIsEnabled] = useState(() => {
-    if (initialContacts) {
-      const match = initialContacts.find((c) => c.chair === initialSelectedChair);
-      return match?.isEnabled ?? true;
-    }
-    return true;
-  });
+  const [contacts, setContacts] = useState<ChairContact[]>(
+    initialContacts ?? [],
+  );
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
+  const [editContactEmail, setEditContactEmail] = useState("");
+  const [editContactName, setEditContactName] = useState("");
+  const [editContactIsEnabled, setEditContactIsEnabled] = useState(true);
+  const [isAddingContact, setIsAddingContact] = useState(false);
+  const [newContactEmail, setNewContactEmail] = useState("");
+  const [newContactName, setNewContactName] = useState("");
+  const [newContactIsEnabled, setNewContactIsEnabled] = useState(true);
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [contactStatusMessage, setContactStatusMessage] = useState<{
     type: "success" | "error";
@@ -220,11 +209,7 @@ export function AdminDashboard({
     if (!isSupabaseConfigured || !supabase) return;
     try {
       const data = await fetchChairContacts();
-      const map: Record<number, ChairContact> = {};
-      for (const c of data) {
-        map[c.chair] = c;
-      }
-      setContacts(map);
+      setContacts(data);
     } catch {
       // Handled silently or non-blockingly
     }
@@ -261,15 +246,6 @@ export function AdminDashboard({
     }
   }, [session, initialLinks, initialContacts, initialParticipants]);
 
-  // Sync active contact form with selected chair
-  useEffect(() => {
-    const contact = contacts[selectedChair];
-    setContactEmail(contact?.contactEmail || "");
-    setContactName(contact?.contactName || "");
-    setContactIsEnabled(contact?.isEnabled ?? true);
-    setContactStatusMessage(null);
-  }, [selectedChair, contacts]);
-
   async function handleSignOut() {
     if (supabase) {
       await supabase.auth.signOut();
@@ -277,7 +253,7 @@ export function AdminDashboard({
     setSession(null);
   }
 
-  // Filter items for active chair
+  // Filter items and contacts for active chair
   const chairLinks = links.filter((item) => item.chair === selectedChair);
   const groupItems = chairLinks
     .filter((item) => item.category === "group")
@@ -286,27 +262,56 @@ export function AdminDashboard({
     .filter((item) => item.category === "resource")
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
+  const chairContacts = contacts.filter((c) => c.chair === selectedChair);
+  const hasEnabledContact = chairContacts.some((c) => c.isEnabled);
+
   // Items for preview (active links only)
   const previewLinks = chairLinks.filter((item) => item.isActive);
 
-  // Contact form save handler
-  async function handleSaveContact(e: React.FormEvent) {
+  // Contact CRUD handlers
+  async function handleCreateContact(e: React.FormEvent) {
     e.preventDefault();
     setContactStatusMessage(null);
-    setIsSavingContact(true);
 
-    try {
-      const saved = await upsertChairContact({
-        chair: selectedChair,
-        contactEmail: contactEmail.trim(),
-        contactName: contactName.trim() || null,
-        isEnabled: contactIsEnabled,
+    const input: ChairContactInput = {
+      chair: selectedChair,
+      contactEmail: newContactEmail.trim(),
+      contactName: newContactName.trim() || null,
+      isEnabled: newContactIsEnabled,
+    };
+
+    if (!validateChairContactInput(input)) {
+      setContactStatusMessage({
+        type: "error",
+        text: "Please provide a valid email address.",
       });
+      return;
+    }
 
-      setContacts((prev) => ({ ...prev, [selectedChair]: saved }));
+    const normalizedEmail = input.contactEmail.trim().toLowerCase();
+    if (
+      chairContacts.some(
+        (c) => c.contactEmail.trim().toLowerCase() === normalizedEmail,
+      )
+    ) {
+      setContactStatusMessage({
+        type: "error",
+        text: `A recipient with this email already exists for Chair ${selectedChair}.`,
+      });
+      return;
+    }
+
+    setIsSavingContact(true);
+    try {
+      const created = await createChairContact(input);
+      setContacts((prev) => [...prev, created]);
+      setNewContactEmail("");
+      setNewContactName("");
+      setNewContactIsEnabled(true);
+      setIsAddingContact(false);
       setContactStatusMessage({
         type: "success",
-        text: `Next-steps email contact for Chair ${selectedChair} saved successfully.`,
+        text: `Recipient added for Chair ${selectedChair}.`,
       });
     } catch (err) {
       setContactStatusMessage({
@@ -314,7 +319,126 @@ export function AdminDashboard({
         text:
           err instanceof Error
             ? err.message
-            : "Failed to save chair contact settings.",
+            : "Failed to add chair contact recipient.",
+      });
+    } finally {
+      setIsSavingContact(false);
+    }
+  }
+
+  function startEditingContact(contact: ChairContact) {
+    setEditingContactId(contact.id);
+    setEditContactEmail(contact.contactEmail);
+    setEditContactName(contact.contactName || "");
+    setEditContactIsEnabled(contact.isEnabled);
+    setContactStatusMessage(null);
+  }
+
+  function cancelEditingContact() {
+    setEditingContactId(null);
+  }
+
+  async function handleUpdateContact(id: string) {
+    setContactStatusMessage(null);
+
+    const patch: ChairContactPatch = {
+      contactEmail: editContactEmail.trim(),
+      contactName: editContactName.trim() || null,
+      isEnabled: editContactIsEnabled,
+    };
+
+    if (!validateChairContactPatch(patch)) {
+      setContactStatusMessage({
+        type: "error",
+        text: "Please provide a valid email address.",
+      });
+      return;
+    }
+
+    const normalizedEmail = patch.contactEmail!.trim().toLowerCase();
+    if (
+      chairContacts.some(
+        (c) =>
+          c.id !== id && c.contactEmail.trim().toLowerCase() === normalizedEmail,
+      )
+    ) {
+      setContactStatusMessage({
+        type: "error",
+        text: `A recipient with this email already exists for Chair ${selectedChair}.`,
+      });
+      return;
+    }
+
+    setIsSavingContact(true);
+    try {
+      const updated = await updateChairContact(id, patch);
+      setContacts((prev) => prev.map((c) => (c.id === id ? updated : c)));
+      setEditingContactId(null);
+      setContactStatusMessage({
+        type: "success",
+        text: "Recipient updated successfully.",
+      });
+    } catch (err) {
+      setContactStatusMessage({
+        type: "error",
+        text:
+          err instanceof Error ? err.message : "Failed to update recipient.",
+      });
+    } finally {
+      setIsSavingContact(false);
+    }
+  }
+
+  async function handleToggleContactEnabled(contact: ChairContact) {
+    setContactStatusMessage(null);
+    setIsSavingContact(true);
+    try {
+      const updated = await updateChairContact(contact.id, {
+        isEnabled: !contact.isEnabled,
+      });
+      setContacts((prev) =>
+        prev.map((c) => (c.id === contact.id ? updated : c)),
+      );
+      setContactStatusMessage({
+        type: "success",
+        text: updated.isEnabled
+          ? "Recipient enabled."
+          : "Recipient disabled.",
+      });
+    } catch (err) {
+      setContactStatusMessage({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Failed to update recipient status.",
+      });
+    } finally {
+      setIsSavingContact(false);
+    }
+  }
+
+  async function handleDeleteContact(id: string) {
+    if (!window.confirm("Are you sure you want to delete this recipient?")) {
+      return;
+    }
+    setContactStatusMessage(null);
+    setIsSavingContact(true);
+    try {
+      await deleteChairContact(id);
+      setContacts((prev) => prev.filter((c) => c.id !== id));
+      if (editingContactId === id) {
+        setEditingContactId(null);
+      }
+      setContactStatusMessage({
+        type: "success",
+        text: "Recipient deleted successfully.",
+      });
+    } catch (err) {
+      setContactStatusMessage({
+        type: "error",
+        text:
+          err instanceof Error ? err.message : "Failed to delete recipient.",
       });
     } finally {
       setIsSavingContact(false);
@@ -798,6 +922,9 @@ export function AdminDashboard({
                 setEditingId(null);
                 setIsAddingGroup(false);
                 setIsAddingResource(false);
+                setEditingContactId(null);
+                setIsAddingContact(false);
+                setContactStatusMessage(null);
               }}
             >
               <span className="admin-tab-number">Chair {chairNum}</span>
@@ -831,8 +958,8 @@ export function AdminDashboard({
             Next-Steps Email Contact for Chair {selectedChair}
           </h3>
           <p className="admin-contact-desc">
-            Configure the church leader who receives participant next-step
-            requests for Chair {selectedChair} ({chairs[selectedChair].stageLabel}).
+            Configure church leaders who receive participant next-step requests
+            for Chair {selectedChair} ({chairs[selectedChair].stageLabel}).
           </p>
         </div>
 
@@ -849,55 +976,200 @@ export function AdminDashboard({
           </div>
         )}
 
-        <form onSubmit={handleSaveContact} className="admin-form">
-          <div className="admin-form-group">
-            <label htmlFor={`contact-email-${selectedChair}`}>
-              Recipient Leader Email *
-            </label>
-            <input
-              id={`contact-email-${selectedChair}`}
-              type="email"
-              required
-              placeholder="leader@ocupc.com"
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-            />
-          </div>
+        <div className="admin-item-list">
+          {chairContacts.length === 0 ? (
+            <p className="admin-empty-note">
+              No recipients configured for Chair {selectedChair}. Next-steps
+              requests for this chair will not be delivered until at least one
+              enabled recipient is added.
+            </p>
+          ) : (
+            <>
+              {!hasEnabledContact && (
+                <p className="admin-empty-note">
+                  No recipients configured for Chair {selectedChair}. Next-steps
+                  requests for this chair will not be delivered until at least
+                  one enabled recipient is added.
+                </p>
+              )}
+              {chairContacts.map((contact) => (
+                <article className="admin-item-row" key={contact.id}>
+                  {editingContactId === contact.id ? (
+                    <div className="admin-inline-edit-form">
+                      <h4>Edit Recipient</h4>
+                      <div className="admin-form-group">
+                        <label htmlFor={`edit-contact-email-${contact.id}`}>
+                          Recipient Leader Email *
+                        </label>
+                        <input
+                          id={`edit-contact-email-${contact.id}`}
+                          type="email"
+                          required
+                          value={editContactEmail}
+                          onChange={(e) => setEditContactEmail(e.target.value)}
+                        />
+                      </div>
+                      <div className="admin-form-group">
+                        <label htmlFor={`edit-contact-name-${contact.id}`}>
+                          Leader Name / Role (Optional)
+                        </label>
+                        <input
+                          id={`edit-contact-name-${contact.id}`}
+                          type="text"
+                          placeholder="e.g. Pastor John / Discipleship Team"
+                          value={editContactName}
+                          onChange={(e) => setEditContactName(e.target.value)}
+                        />
+                      </div>
+                      <div className="admin-checkbox-group">
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={editContactIsEnabled}
+                            onChange={(e) =>
+                              setEditContactIsEnabled(e.target.checked)
+                            }
+                          />{" "}
+                          Enabled
+                        </label>
+                      </div>
+                      <div className="admin-action-row">
+                        <button
+                          type="button"
+                          className="button button-primary admin-btn-sm"
+                          disabled={isSavingContact}
+                          onClick={() => handleUpdateContact(contact.id)}
+                        >
+                          {isSavingContact ? "Saving..." : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-secondary admin-btn-sm"
+                          onClick={cancelEditingContact}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="admin-item-details">
+                        <div className="admin-item-title-row">
+                          <h4 className="admin-item-title">
+                            {contact.contactName || contact.contactEmail}
+                          </h4>
+                          <span
+                            className={`admin-status-badge ${contact.isEnabled ? "is-active" : "is-hidden"}`}
+                          >
+                            {contact.isEnabled ? "Enabled" : "Disabled"}
+                          </span>
+                        </div>
+                        {contact.contactName && (
+                          <p className="admin-item-description">
+                            {contact.contactEmail}
+                          </p>
+                        )}
+                      </div>
+                      <div className="admin-item-actions">
+                        <button
+                          type="button"
+                          className="button button-secondary admin-btn-sm"
+                          disabled={isSavingContact}
+                          onClick={() => handleToggleContactEnabled(contact)}
+                        >
+                          {contact.isEnabled ? "Disable" : "Enable"}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-secondary admin-btn-sm"
+                          onClick={() => startEditingContact(contact)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-secondary admin-btn-sm admin-btn-danger"
+                          disabled={isSavingContact}
+                          onClick={() => handleDeleteContact(contact.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </article>
+              ))}
+            </>
+          )}
+        </div>
 
-          <div className="admin-form-group">
-            <label htmlFor={`contact-name-${selectedChair}`}>
-              Leader Name / Role (Optional)
-            </label>
-            <input
-              id={`contact-name-${selectedChair}`}
-              type="text"
-              placeholder="e.g. Pastor John / Discipleship Team"
-              value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
-            />
-          </div>
-
-          <div className="admin-checkbox-group">
-            <label>
+        {isAddingContact ? (
+          <form onSubmit={handleCreateContact} className="admin-add-form">
+            <h4>Add Recipient to Chair {selectedChair}</h4>
+            <div className="admin-form-group">
+              <label htmlFor={`new-contact-email-${selectedChair}`}>
+                Recipient Leader Email *
+              </label>
               <input
-                type="checkbox"
-                checked={contactIsEnabled}
-                onChange={(e) => setContactIsEnabled(e.target.checked)}
-              />{" "}
-              Enable participant next-steps outreach for Chair {selectedChair}
-            </label>
-          </div>
-
-          <div className="admin-action-row">
-            <button
-              type="submit"
-              className="button button-primary admin-btn-sm"
-              disabled={isSavingContact}
-            >
-              {isSavingContact ? "Saving Contact..." : "Save Contact Settings"}
-            </button>
-          </div>
-        </form>
+                id={`new-contact-email-${selectedChair}`}
+                type="email"
+                required
+                placeholder="leader@ocupc.com"
+                value={newContactEmail}
+                onChange={(e) => setNewContactEmail(e.target.value)}
+              />
+            </div>
+            <div className="admin-form-group">
+              <label htmlFor={`new-contact-name-${selectedChair}`}>
+                Leader Name / Role (Optional)
+              </label>
+              <input
+                id={`new-contact-name-${selectedChair}`}
+                type="text"
+                placeholder="e.g. Pastor John / Discipleship Team"
+                value={newContactName}
+                onChange={(e) => setNewContactName(e.target.value)}
+              />
+            </div>
+            <div className="admin-checkbox-group">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={newContactIsEnabled}
+                  onChange={(e) => setNewContactIsEnabled(e.target.checked)}
+                />{" "}
+                Enabled
+              </label>
+            </div>
+            <div className="admin-action-row">
+              <button
+                type="submit"
+                className="button button-primary admin-btn-sm"
+                disabled={isSavingContact}
+              >
+                {isSavingContact ? "Saving..." : "Save Recipient"}
+              </button>
+              <button
+                type="button"
+                className="button button-secondary admin-btn-sm"
+                onClick={() => setIsAddingContact(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button
+            type="button"
+            className="button button-secondary admin-add-trigger"
+            onClick={() => {
+              setIsAddingContact(true);
+              setContactStatusMessage(null);
+            }}
+          >
+            + Add Recipient
+          </button>
+        )}
       </section>
 
       {loading && <p className="helper-copy">Updating links...</p>}

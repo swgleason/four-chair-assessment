@@ -79,6 +79,13 @@ describe("AdminDashboard", () => {
       isEnabled: true,
     },
     {
+      id: "contact-1b",
+      chair: 1,
+      contactName: "Welcome Coordinator",
+      contactEmail: "welcome@ocupc.com",
+      isEnabled: false,
+    },
+    {
       id: "contact-2",
       chair: 2,
       contactName: "Discipleship Team",
@@ -128,14 +135,21 @@ describe("AdminDashboard", () => {
     expect(markup).toContain("Chair 1 Small Group");
     expect(markup).toContain("Chair 1 Study Guide");
 
-    // Next-steps email contact card for Chair 1
+    // Next-steps email contact card for Chair 1 (multiple recipients, including disabled)
     expect(markup).toContain("Next-Steps Email Contact for Chair 1");
-    expect(markup).toContain('value="seeker@ocupc.com"');
-    expect(markup).toContain('value="Seeker Pastor"');
+    expect(markup).toContain("seeker@ocupc.com");
+    expect(markup).toContain("Seeker Pastor");
+    expect(markup).toContain("welcome@ocupc.com");
+    expect(markup).toContain("Welcome Coordinator");
+    expect(markup).toContain("Enabled");
+    expect(markup).toContain("Disabled");
+    expect(markup).toContain("+ Add Recipient");
 
-    // Chair 2 items are NOT visible in Chair 1's view
+    // Chair 2 items and contacts are NOT visible in Chair 1's view
     expect(markup).not.toContain("Chair 2 Discipleship Group");
     expect(markup).not.toContain("Chair 2 Devotional Guide");
+    expect(markup).not.toContain("discipleship@ocupc.com");
+    expect(markup).not.toContain("Discipleship Team");
   });
 
   it("renders filtered items for Chair 2 when Chair 2 is selected", () => {
@@ -158,11 +172,55 @@ describe("AdminDashboard", () => {
 
     // Next-steps contact for Chair 2
     expect(markup).toContain("Next-Steps Email Contact for Chair 2");
-    expect(markup).toContain('value="discipleship@ocupc.com"');
+    expect(markup).toContain("discipleship@ocupc.com");
+    expect(markup).toContain("Discipleship Team");
 
-    // Chair 1 items are NOT visible in Chair 2's view
+    // Chair 1 items and contacts are NOT visible in Chair 2's view
     expect(markup).not.toContain("Chair 1 Small Group");
     expect(markup).not.toContain("Chair 1 Study Guide");
+    expect(markup).not.toContain("seeker@ocupc.com");
+  });
+
+  it("shows empty-state warning when a chair has no recipients or no enabled recipients", () => {
+    const noContactsMarkup = renderToStaticMarkup(
+      <AdminDashboard
+        onExitAdmin={vi.fn()}
+        initialSession={mockUserSession}
+        initialIsAdmin={true}
+        initialLinks={sampleLinks}
+        initialContacts={sampleContacts}
+        initialSelectedChair={3}
+      />,
+    );
+
+    expect(noContactsMarkup).toContain(
+      "No recipients configured for Chair 3. Next-steps requests for this chair will not be delivered until at least one enabled recipient is added.",
+    );
+
+    const onlyDisabledMarkup = renderToStaticMarkup(
+      <AdminDashboard
+        onExitAdmin={vi.fn()}
+        initialSession={mockUserSession}
+        initialIsAdmin={true}
+        initialLinks={sampleLinks}
+        initialContacts={[
+          {
+            id: "contact-4-disabled",
+            chair: 4,
+            contactName: "Inactive Leader",
+            contactEmail: "inactive@ocupc.com",
+            isEnabled: false,
+          },
+        ]}
+        initialSelectedChair={4}
+      />,
+    );
+
+    expect(onlyDisabledMarkup).toContain("inactive@ocupc.com");
+    expect(onlyDisabledMarkup).toContain("Disabled");
+    expect(onlyDisabledMarkup).toContain(
+      "No recipients configured for Chair 4. Next-steps requests for this chair will not be delivered until at least one enabled recipient is added.",
+    );
   });
 
   it("toggles live ChairScreen preview with selected chair links", () => {
