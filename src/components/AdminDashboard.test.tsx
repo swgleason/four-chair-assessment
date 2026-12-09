@@ -72,12 +72,14 @@ describe("AdminDashboard", () => {
 
   const sampleContacts: ChairContact[] = [
     {
+      id: "contact-1",
       chair: 1,
       contactName: "Seeker Pastor",
       contactEmail: "seeker@ocupc.com",
       isEnabled: true,
     },
     {
+      id: "contact-2",
       chair: 2,
       contactName: "Discipleship Team",
       contactEmail: "discipleship@ocupc.com",
