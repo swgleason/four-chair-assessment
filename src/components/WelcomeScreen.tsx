@@ -46,7 +46,7 @@ export function WelcomeScreen({
           <HomeLogo onNavigateHome={onNavigateHome} />
         </header>
         <section className="welcome-card" aria-labelledby="welcome-title">
-          <p className="eyebrow">A tool for reflection</p>
+          <p className="eyebrow">Discover Your Next Steps</p>
           <h1 id="welcome-title">Four Chair Assessment</h1>
           <p className="intro-copy">
             Jesus invited people to follow Him in stages: Come and see, Follow
