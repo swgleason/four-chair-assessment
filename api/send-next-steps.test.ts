@@ -171,6 +171,170 @@ describe("processNextStepsSubmission", () => {
     expect(resendPayload.text).toContain("Sarah Connor");
     expect(resendPayload.text).toContain("I want to join a discipleship group.");
   });
+
+  it("delivers email to all enabled recipients for a chair and deduplicates addresses", async () => {
+    let requestedContactUrl = "";
+    let resendPayload: any = null;
+
+    const mockFetch = vi.fn().mockImplementation((url: string, options: any) => {
+      if (url.includes("chair_contacts")) {
+        requestedContactUrl = url;
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve([
+              {
+                id: "c1",
+                chair: 1,
+                contact_name: "Leader One",
+                contact_email: "  Leader1@ocupc.com ",
+                is_enabled: true,
+              },
+              {
+                id: "c2",
+                chair: 1,
+                contact_name: "Leader Two",
+                contact_email: "leader2@ocupc.com",
+                is_enabled: true,
+              },
+              {
+                id: "c3",
+                chair: 1,
+                contact_name: "Duplicate Leader",
+                contact_email: "leader1@ocupc.com",
+                is_enabled: true,
+              },
+            ]),
+        });
+      }
+
+      if (url.includes("api.resend.com")) {
+        resendPayload = JSON.parse(options.body);
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ id: "resend_id_multi" }),
+        });
+      }
+
+      return Promise.reject(new Error("Unknown URL"));
+    });
+
+    const result = await processNextStepsSubmission(
+      {
+        chair: 1,
+        senderName: "Alex Mercer",
+        senderEmail: "alex@example.com",
+        message: "Looking to get connected.",
+      },
+      dummyEnv,
+      mockFetch as any,
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body.ok).toBe(true);
+    expect(requestedContactUrl).toContain("chair=eq.1");
+    expect(requestedContactUrl).toContain("is_enabled=eq.true");
+    expect(resendPayload.to).toEqual([
+      "leader1@ocupc.com",
+      "leader2@ocupc.com",
+    ]);
+    expect(resendPayload.text).toContain("Hello,");
+  });
+
+  it("excludes disabled rows when mixed enabled and disabled contacts are returned", async () => {
+    let resendPayload: any = null;
+
+    const mockFetch = vi.fn().mockImplementation((url: string, options: any) => {
+      if (url.includes("chair_contacts")) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve([
+              {
+                id: "c1",
+                chair: 4,
+                contact_name: "Disabled Leader",
+                contact_email: "disabled@ocupc.com",
+                is_enabled: false,
+              },
+              {
+                id: "c2",
+                chair: 4,
+                contact_name: "Active Leader",
+                contact_email: "active@ocupc.com",
+                is_enabled: true,
+              },
+            ]),
+        });
+      }
+
+      if (url.includes("api.resend.com")) {
+        resendPayload = JSON.parse(options.body);
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ id: "resend_id_mixed" }),
+        });
+      }
+
+      return Promise.reject(new Error("Unknown URL"));
+    });
+
+    const result = await processNextStepsSubmission(
+      {
+        chair: 4,
+        senderName: "Chris",
+        senderEmail: "chris@example.com",
+        message: "Ready to lead a group.",
+      },
+      dummyEnv,
+      mockFetch as any,
+    );
+
+    expect(result.status).toBe(200);
+    expect(resendPayload.to).toEqual(["active@ocupc.com"]);
+    expect(resendPayload.text).toContain("Hello Active Leader,");
+  });
+
+  it("returns 400 when only disabled or invalid contacts remain for the chair", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve([
+          {
+            id: "c1",
+            chair: 3,
+            contact_name: "Disabled Leader",
+            contact_email: "disabled@ocupc.com",
+            is_enabled: false,
+          },
+          {
+            id: "c2",
+            chair: 3,
+            contact_name: "Invalid Email",
+            contact_email: "not-an-email",
+            is_enabled: true,
+          },
+        ]),
+    });
+
+    const result = await processNextStepsSubmission(
+      {
+        chair: 3,
+        senderName: "Jane",
+        senderEmail: "jane@example.com",
+        message: "Hello",
+      },
+      dummyEnv,
+      mockFetch as any,
+    );
+
+    expect(result.status).toBe(400);
+    expect(result.body.ok).toBe(false);
+    expect(result.body.error).toBe(
+      "Next-steps outreach is not currently configured for this chair.",
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Vercel Serverless Function Handler", () => {

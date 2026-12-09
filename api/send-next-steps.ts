@@ -98,12 +98,12 @@ export async function processNextStepsSubmission(
     };
   }
 
-  // 4. Look up configured chair contact from Supabase REST API
-  let contactEmail: string | null = null;
-  let contactName: string | null = null;
+  // 4. Look up configured chair contacts from Supabase REST API
+  let recipientEmails: string[] = [];
+  let singleContactName: string | null = null;
 
   try {
-    const contactUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/chair_contacts?chair=eq.${chair}&is_enabled=eq.true&select=chair,contact_name,contact_email,is_enabled`;
+    const contactUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/chair_contacts?chair=eq.${chair}&is_enabled=eq.true&select=id,chair,contact_name,contact_email,is_enabled&order=updated_at.asc,id.asc`;
     const dbRes = await fetchFn(contactUrl, {
       method: "GET",
       headers: {
@@ -124,12 +124,42 @@ export async function processNextStepsSubmission(
     }
 
     const contacts = (await dbRes.json()) as Array<{
+      id?: string;
+      chair?: number;
       contact_name: string | null;
       contact_email: string;
       is_enabled: boolean;
     }>;
 
-    if (!Array.isArray(contacts) || contacts.length === 0 || !contacts[0].contact_email) {
+    if (Array.isArray(contacts)) {
+      const seen = new Set<string>();
+      const enabledContacts: Array<{
+        email: string;
+        name: string | null;
+      }> = [];
+
+      for (const contact of contacts) {
+        if (contact?.is_enabled !== true || !isValidEmail(contact.contact_email)) {
+          continue;
+        }
+        const normalizedEmail = contact.contact_email.trim().toLowerCase();
+        if (seen.has(normalizedEmail)) {
+          continue;
+        }
+        seen.add(normalizedEmail);
+        enabledContacts.push({
+          email: normalizedEmail,
+          name: contact.contact_name?.trim() || null,
+        });
+      }
+
+      recipientEmails = enabledContacts.map((c) => c.email);
+      if (enabledContacts.length === 1) {
+        singleContactName = enabledContacts[0].name;
+      }
+    }
+
+    if (recipientEmails.length === 0) {
       return {
         status: 400,
         body: {
@@ -138,9 +168,6 @@ export async function processNextStepsSubmission(
         },
       };
     }
-
-    contactEmail = contacts[0].contact_email;
-    contactName = contacts[0].contact_name;
   } catch {
     return {
       status: 503,
@@ -168,7 +195,7 @@ export async function processNextStepsSubmission(
   const stageLabel = CHAIR_STAGES[chair] || `Chair ${chair}`;
   const subject = `[Four Chairs] Next Steps: Chair ${chair} (${stageLabel}) - ${senderName}`;
 
-  const greeting = contactName ? `Hello ${contactName},` : "Hello,";
+  const greeting = singleContactName ? `Hello ${singleContactName},` : "Hello,";
   const textBody = `${greeting}
 
 A participant has completed the Four Chair Assessment and sent a request regarding their next steps.
@@ -216,7 +243,7 @@ You can reply directly to this email to get in touch with ${senderName}.
       },
       body: JSON.stringify({
         from: fromEmail,
-        to: [contactEmail],
+        to: recipientEmails,
         reply_to: senderEmail,
         subject,
         text: textBody,
