@@ -1,0 +1,255 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { DashboardMetricsSnapshot } from "../lib/metricsAggregationService";
+import type { BlessUploadSnapshot } from "../types/metricsDashboard";
+import { AdminDashboard } from "./AdminDashboard";
+import { MetricsDashboard } from "./MetricsDashboard";
+
+function makeBlessSnapshot(
+  overrides: Partial<BlessUploadSnapshot> = {},
+): BlessUploadSnapshot {
+  return {
+    id: "snap-2",
+    uploadId: "up-bless-2",
+    fileName: "lights_2026_06.csv",
+    calendarYear: 2026,
+    uploadedAt: new Date("2026-06-15T14:30:00.000Z"),
+    previousSnapshotId: "snap-1",
+    totalRows: 120,
+    totalPrayers: 840,
+    totalListenEvents: 210,
+    totalEatEvents: 165,
+    totalShareEvents: 95,
+    totalStoryEvents: 40,
+    totalHomesAdopted: 75,
+    totalHomesPrayedFor: 60,
+    totalBelieverHomes: 18,
+    deltasFromPrevious: {
+      totalRows: 10,
+      totalPrayers: 60,
+      totalShareEvents: 4,
+      totalStoryEvents: 5,
+    },
+    previousDeltas: {
+      totalRows: 5,
+      totalPrayers: 30,
+      totalShareEvents: 9,
+      totalStoryEvents: 5,
+    },
+    ...overrides,
+  };
+}
+
+function makeSnapshot(
+  overrides: Partial<DashboardMetricsSnapshot> = {},
+): DashboardMetricsSnapshot {
+  const latestSnap = makeBlessSnapshot();
+  const earlierSnap = makeBlessSnapshot({
+    id: "snap-1",
+    fileName: "lights_2026_05.csv",
+    uploadedAt: new Date("2026-05-15T14:30:00.000Z"),
+  });
+
+  return {
+    calendarYear: 2026,
+    availableYears: [2026, 2025, 2024],
+    majorMetric1Conversions: {
+      conversionCount: 12,
+      attendanceRowCount: 240,
+      conversionGrowthRate: 0.05,
+      firstTimeReproducerCount: 7,
+      firstTimeReproducerCountForYear: 7,
+      firstTimeReproducerCountAllYears: 19,
+      activeAttendanceUpload: null,
+    },
+    majorMetric2Service: {
+      servicePercentage: 22.5,
+      teamRowCount: 54,
+      attendanceRowCount: 240,
+      annualServiceMetric: null,
+      peerToPeerCareCount: 30,
+      peerToPeerCarePercentage: 0.125,
+      latestBlessSnapshot: latestSnap,
+      availableBlessSnapshots: [latestSnap, earlierSnap],
+      blessDeltaComparisons: [
+        {
+          metric: "totalPrayers",
+          currentTotal: 840,
+          deltaFromPrevious: 60,
+          previousDelta: 30,
+          direction: "up",
+        },
+        {
+          metric: "totalShareEvents",
+          currentTotal: 95,
+          deltaFromPrevious: 4,
+          previousDelta: 9,
+          direction: "down",
+        },
+        {
+          metric: "totalStoryEvents",
+          currentTotal: 40,
+          deltaFromPrevious: 5,
+          previousDelta: 5,
+          direction: "neutral",
+        },
+      ],
+    },
+    majorMetric3Reproduction: {
+      annualReproducerCount: 36,
+      attendanceRowCount: 240,
+      reproducerPercentage: 0.15,
+      disciplingNewBelieversForYear: 8,
+      disciplingNewBelieversAllYears: 21,
+      disciplingNewBelieversByYear: {
+        2024: 5,
+        2025: 8,
+        2026: 8,
+      },
+    },
+    majorMetric4Multiplication: {
+      spiritualGrandparentsForYear: 4,
+      spiritualGrandparentsAllYears: 11,
+      spiritualGrandparentsByYear: {
+        2024: 3,
+        2025: 4,
+        2026: 4,
+      },
+    },
+    chairBreakdown: {
+      chair1: 12,
+      chair2: 34,
+      chair3: 28,
+      chair4: 15,
+      unassigned: 3,
+      totalParticipants: 92,
+    },
+    chairMovement: {
+      participantsWithMovement: 24,
+      transitions: {
+        "1->2": 10,
+        "2->3": 8,
+        "3->4": 6,
+      },
+      visitedCounts: {
+        chair1: 22,
+        chair2: 42,
+        chair3: 34,
+        chair4: 15,
+      },
+    },
+    blessNeighborhoods: [
+      {
+        neighborhood: "Oakwood",
+        city: "Oceanside",
+        state: "CA",
+        zip: "92054",
+        lightCount: 14,
+        homesAdopted: 32,
+        homesPrayedFor: 28,
+        believerHomes: 9,
+        totalPrayers: 410,
+        totalListenEvents: 95,
+        totalEatEvents: 72,
+        totalShareEvents: 44,
+        totalStoryEvents: 19,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+describe("MetricsDashboard", () => {
+  it("renders year selector, per-upload year selector, and all three CSV upload types", () => {
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={makeSnapshot()} />,
+    );
+
+    expect(markup).toContain("Disciple-Making Metrics");
+    expect(markup).toContain('aria-label="Dashboard Calendar Year"');
+    expect(markup).toContain('aria-label="CSV Upload Type"');
+    expect(markup).toContain('aria-label="Upload Calendar Year"');
+    expect(markup).toContain('value="attendance"');
+    expect(markup).toContain('value="service_team"');
+    expect(markup).toContain('value="bless_lights"');
+    expect(markup).toContain("Upload &amp; Process CSV");
+  });
+
+  it("renders Major Metrics 1-4 with year-scoped and all-years totals", () => {
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={makeSnapshot()} />,
+    );
+
+    // Major Metric 1: Conversions
+    expect(markup).toContain("5.0%");
+    expect(markup).toContain("12 / 240 attending");
+    expect(markup).toContain("First-Time Reproducers (2026)");
+    expect(markup).toContain(">7<");
+    expect(markup).toContain("All Years Total: 19");
+
+    // Major Metric 2: Service + BLESS snapshot metadata & dropdown
+    expect(markup).toContain("22.50%");
+    expect(markup).toContain("54 / 240 attending");
+    expect(markup).toContain("12.5%");
+    expect(markup).toContain("30 lights with Share events");
+    expect(markup).toContain("lights_2026_06.csv");
+    expect(markup).toContain("2026-06-15 14:30 UTC");
+    expect(markup).toContain('aria-label="BLESS Snapshot"');
+
+    // Major Metric 3: Reproduction
+    expect(markup).toContain("15.0%");
+    expect(markup).toContain("36 / 240 attending");
+    expect(markup).toContain("Discipling New Believers");
+    expect(markup).toContain("All Years Total: 21");
+    expect(markup).toContain("People Discipling New Believers by Year");
+
+    // Major Metric 4: Multiplication
+    expect(markup).toContain("Spiritual Grandparents (2026)");
+    expect(markup).toContain(">4<");
+    expect(markup).toContain(">11<");
+    expect(markup).toContain("Spiritual Grandparents by Year");
+  });
+
+  it("renders BLESS consecutive delta up/down/neutral arrows, 4-chair movement, and neighborhood table", () => {
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={makeSnapshot()} />,
+    );
+
+    // Delta arrows
+    expect(markup).toContain("delta-arrow is-up");
+    expect(markup).toContain("↑");
+    expect(markup).toContain("Net new: +60 (prev: +30)");
+
+    expect(markup).toContain("delta-arrow is-down");
+    expect(markup).toContain("↓");
+    expect(markup).toContain("Net new: +4 (prev: +9)");
+
+    expect(markup).toContain("delta-arrow is-neutral");
+
+    // 4-Chair breakdown & transitions
+    expect(markup).toContain("92 total participants");
+    expect(markup).toContain("24 moved across multiple chairs");
+    expect(markup).toContain("1 → 2");
+    expect(markup).toContain("2 → 3");
+    expect(markup).toContain("3 → 4");
+
+    // Neighborhood table
+    expect(markup).toContain("Oakwood");
+    expect(markup).toContain("Oceanside CA 92054");
+    expect(markup).toContain("410");
+  });
+
+  it("integrates into AdminDashboard as the Disciple-Making Metrics tab", () => {
+    const markup = renderToStaticMarkup(
+      <AdminDashboard
+        onExitAdmin={vi.fn()}
+        initialSession={{ user: { id: "admin-1", email: "admin@ocupc.com" } }}
+        initialIsAdmin={true}
+        initialView="metrics"
+      />,
+    );
+
+    expect(markup).toContain("Disciple-Making Metrics");
+    expect(markup).toContain("admin-nav-button is-active");
+  });
+});

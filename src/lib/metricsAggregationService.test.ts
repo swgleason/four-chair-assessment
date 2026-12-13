@@ -377,6 +377,17 @@ describe("fetchDashboardMetrics", () => {
           source_upload_id: "up-1",
           updated_at: "2026-06-01T00:00:00.000Z",
         },
+        {
+          id: "m-2",
+          person_key: "email:b@x.com",
+          email_normalized: "b@x.com",
+          first_name: "B",
+          last_name: "Two",
+          first_reproducer_date: "2024-03-01",
+          first_reproducer_year: 2024,
+          source_upload_id: "up-0",
+          updated_at: "2026-06-01T00:00:00.000Z",
+        },
       ],
       annual_service_metrics: [
         {
@@ -484,8 +495,10 @@ describe("fetchDashboardMetrics", () => {
     const snapshot = await fetchDashboardMetrics(2026);
     expect(snapshot.calendarYear).toBe(2026);
     expect(snapshot.majorMetric1Conversions.conversionCount).toBe(10);
-    expect(snapshot.majorMetric1Conversions.firstTimeReproducerCount).toBe(1);
+    expect(snapshot.majorMetric1Conversions.firstTimeReproducerCountForYear).toBe(1);
+    expect(snapshot.majorMetric1Conversions.firstTimeReproducerCountAllYears).toBe(2);
     expect(snapshot.majorMetric2Service.servicePercentage).toBe(25);
+    expect(snapshot.majorMetric2Service.availableBlessSnapshots).toHaveLength(1);
     expect(snapshot.majorMetric2Service.peerToPeerCareCount).toBe(1);
     expect(snapshot.majorMetric2Service.peerToPeerCarePercentage).toBe(1 / 200);
     expect(snapshot.majorMetric3Reproduction.annualReproducerCount).toBe(20);

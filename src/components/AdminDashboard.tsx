@@ -37,6 +37,7 @@ import {
 import { AdminLogin } from "./AdminLogin";
 import { ChairScreen } from "./ChairScreen";
 import { HomeLogo } from "./HomeLogo";
+import { MetricsDashboard } from "./MetricsDashboard";
 
 const ALL_CHAIRS: readonly ChairNumber[] = [1, 2, 3, 4];
 
@@ -56,8 +57,8 @@ export interface AdminDashboardProps {
   initialPreviewing?: boolean;
   /** Force admin status (for tests); if undefined, determined via is_admin() RPC */
   initialIsAdmin?: boolean;
-  /** Active view: Chair Links Manager vs. Participant Roster */
-  initialView?: "links" | "participants";
+  /** Active view: Chair Links Manager, Participant Roster, or Disciple-Making Metrics */
+  initialView?: "links" | "participants" | "metrics";
   initialSearchQuery?: string;
   initialChairFilter?: "all" | "none" | "1" | "2" | "3" | "4";
 }
@@ -76,7 +77,7 @@ export function AdminDashboard({
   initialSearchQuery = "",
   initialChairFilter = "all",
 }: AdminDashboardProps) {
-  const [adminView, setAdminView] = useState<"links" | "participants">(initialView);
+  const [adminView, setAdminView] = useState<"links" | "participants" | "metrics">(initialView);
   const [participants, setParticipants] = useState<ParticipantChairState[]>(
     initialParticipants ?? [],
   );
@@ -712,7 +713,11 @@ export function AdminDashboard({
             logoClassName="admin-logo"
           />
           <h1 className="admin-heading">
-            {adminView === "participants" ? "Participant Roster" : "Chair Links Manager"}
+            {adminView === "participants"
+              ? "Participant Roster"
+              : adminView === "metrics"
+                ? "Disciple-Making Metrics"
+                : "Chair Links Manager"}
           </h1>
         </div>
         <div className="admin-user-bar">
@@ -754,6 +759,13 @@ export function AdminDashboard({
         >
           Participant Roster
         </button>
+        <button
+          type="button"
+          className={`admin-nav-button ${adminView === "metrics" ? "is-active" : ""}`}
+          onClick={() => setAdminView("metrics")}
+        >
+          Disciple-Making Metrics
+        </button>
       </nav>
 
       {/* Global Status Message */}
@@ -766,7 +778,9 @@ export function AdminDashboard({
         </div>
       )}
 
-      {adminView === "participants" ? (
+      {adminView === "metrics" ? (
+        <MetricsDashboard />
+      ) : adminView === "participants" ? (
         <section className="admin-roster-section" aria-labelledby="roster-heading">
           <div className="admin-roster-header">
             <div className="admin-roster-titles">

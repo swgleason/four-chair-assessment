@@ -364,6 +364,8 @@ export interface DashboardMetricsSnapshot {
     attendanceRowCount: number | null;
     conversionGrowthRate: number | null;
     firstTimeReproducerCount: number;
+    firstTimeReproducerCountForYear: number;
+    firstTimeReproducerCountAllYears: number;
     activeAttendanceUpload: MetricsCsvUpload | null;
   };
   majorMetric2Service: {
@@ -374,6 +376,7 @@ export interface DashboardMetricsSnapshot {
     peerToPeerCareCount: number;
     peerToPeerCarePercentage: number | null;
     latestBlessSnapshot: BlessUploadSnapshot | null;
+    availableBlessSnapshots: BlessUploadSnapshot[];
     blessDeltaComparisons: BlessDeltaComparison[];
   };
   majorMetric3Reproduction: {
@@ -429,6 +432,7 @@ export function computePeerToPeerCareFromRows(
 
 export async function fetchDashboardMetrics(
   calendarYear: number,
+  selectedBlessSnapshotId?: string,
 ): Promise<DashboardMetricsSnapshot> {
   if (!Number.isInteger(calendarYear) || calendarYear < 1900 || calendarYear > 2100) {
     throw new Error("Calendar year must be a valid four-digit year.");
@@ -454,8 +458,7 @@ export async function fetchDashboardMetrics(
       .order("uploaded_at", { ascending: false }),
     client
       .from("participant_reproducer_milestones")
-      .select("*")
-      .eq("first_reproducer_year", calendarYear),
+      .select("*"),
     client
       .from("annual_service_metrics")
       .select("*")
@@ -522,8 +525,11 @@ export async function fetchDashboardMetrics(
     (snapshotsRes.data ?? []) as BlessUploadSnapshotRow[]
   ).map(mapRowToBlessUploadSnapshot);
 
-  // Prefer the latest BLESS snapshot for calendarYear; fall back to overall latest
+  // Prefer explicitly selected BLESS snapshot, else latest for calendarYear, else overall latest
   const selectedBlessSnapshot =
+    (selectedBlessSnapshotId
+      ? allSnapshots.find((s) => s.id === selectedBlessSnapshotId)
+      : undefined) ??
     allSnapshots.find((s) => s.calendarYear === calendarYear) ??
     allSnapshots[0] ??
     null;
@@ -559,13 +565,20 @@ export async function fetchDashboardMetrics(
     readSummaryNumber(activeAttendanceUpload?.summary, "conversionGrowthRate") ??
     (attendanceRowCount !== null ? conversionCount / attendanceRowCount : null);
 
-  const firstTimeReproducerCount =
+  const milestonesForYear = milestones.filter(
+    (m) => m.firstReproducerYear === calendarYear,
+  );
+  const firstTimeReproducerCountForYear =
     milestones.length > 0
-      ? milestones.length
+      ? milestonesForYear.length
       : (readSummaryNumber(
           activeAttendanceUpload?.summary,
           "firstTimeReproducerCount",
         ) ?? 0);
+  const firstTimeReproducerCountAllYears =
+    milestones.length > 0
+      ? milestones.length
+      : firstTimeReproducerCountForYear;
 
   // Major Metric 2: Service & Option A Peer-to-Peer Care
   const peerToPeerCare = computePeerToPeerCareFromRows(
@@ -604,6 +617,8 @@ export async function fetchDashboardMetrics(
     yearSet.add(Number(y));
   }
 
+  for (const m of milestones) yearSet.add(m.firstReproducerYear);
+
   return {
     calendarYear,
     availableYears: Array.from(yearSet).sort((a, b) => b - a),
@@ -611,7 +626,9 @@ export async function fetchDashboardMetrics(
       conversionCount,
       attendanceRowCount,
       conversionGrowthRate,
-      firstTimeReproducerCount,
+      firstTimeReproducerCount: firstTimeReproducerCountForYear,
+      firstTimeReproducerCountForYear,
+      firstTimeReproducerCountAllYears,
       activeAttendanceUpload,
     },
     majorMetric2Service: {
@@ -623,6 +640,7 @@ export async function fetchDashboardMetrics(
       peerToPeerCareCount: peerToPeerCare.count,
       peerToPeerCarePercentage: peerToPeerCare.percentage,
       latestBlessSnapshot: selectedBlessSnapshot,
+      availableBlessSnapshots: allSnapshots,
       blessDeltaComparisons: buildBlessDeltaComparisons(selectedBlessSnapshot),
     },
     majorMetric3Reproduction: {
