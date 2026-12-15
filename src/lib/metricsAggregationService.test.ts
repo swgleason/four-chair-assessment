@@ -474,17 +474,29 @@ describe("fetchDashboardMetrics", () => {
           filters.push({ col, val });
           return builder;
         },
+        in: (col: string, vals: unknown[]) => {
+          filters.push({ col, val: vals });
+          return builder;
+        },
         order: () => builder,
         limit: () => builder,
         maybeSingle: async () => {
           const rows = (tables[table] ?? []).filter((r) =>
-            filters.every((f) => r[f.col] === f.val),
+            filters.every((f) =>
+              Array.isArray(f.val)
+                ? f.val.includes(r[f.col])
+                : r[f.col] === f.val,
+            ),
           );
           return { data: rows[0] ?? null, error: null };
         },
         then: (resolve: (v: any) => void) => {
           const rows = (tables[table] ?? []).filter((r) =>
-            filters.every((f) => r[f.col] === f.val),
+            filters.every((f) =>
+              Array.isArray(f.val)
+                ? f.val.includes(r[f.col])
+                : r[f.col] === f.val,
+            ),
           );
           resolve({ data: rows, error: null });
         },
@@ -507,5 +519,25 @@ describe("fetchDashboardMetrics", () => {
     expect(snapshot.chairBreakdown.chair4).toBe(1);
     expect(snapshot.chairMovement.transitions).toEqual({ "3->4": 1 });
     expect(snapshot.blessNeighborhoods[0].neighborhood).toBe("Oakwood");
+    expect(snapshot.multiYearSeries.percentages).toEqual([
+      {
+        year: 2024,
+        conversionGrowthRate: null,
+        servicePercentage: null,
+        peerToPeerCarePercentage: null,
+        reproducerPercentage: null,
+      },
+      {
+        year: 2026,
+        conversionGrowthRate: 0.05,
+        servicePercentage: 25,
+        peerToPeerCarePercentage: 1 / 200,
+        reproducerPercentage: 0.1,
+      },
+    ]);
+    expect(snapshot.multiYearSeries.firstTimeReproducerCountsByYear).toEqual({
+      2024: 1,
+      2026: 1,
+    });
   });
 });

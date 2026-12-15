@@ -23,6 +23,7 @@ import {
   type BlessUploadSnapshotRow,
   type MetricsCsvUpload,
   type MetricsCsvUploadRow,
+  type MultiYearMetricsSeries,
   type ParticipantReproducerMilestoneRow,
 } from "../types/metricsDashboard";
 import {
@@ -395,6 +396,7 @@ export interface DashboardMetricsSnapshot {
   chairBreakdown: ChairBreakdownCounts;
   chairMovement: ChairMovementSummary;
   blessNeighborhoods: BlessNeighborhoodBreakdownItem[];
+  multiYearSeries: MultiYearMetricsSeries;
 }
 
 function readSummaryNumber(
@@ -459,11 +461,7 @@ export async function fetchDashboardMetrics(
     client
       .from("participant_reproducer_milestones")
       .select("*"),
-    client
-      .from("annual_service_metrics")
-      .select("*")
-      .eq("calendar_year", calendarYear)
-      .maybeSingle(),
+    client.from("annual_service_metrics").select("*"),
     client
       .from("bless_upload_snapshots")
       .select("*")
@@ -517,9 +515,13 @@ export async function fetchDashboardMetrics(
     (milestonesRes.data ?? []) as ParticipantReproducerMilestoneRow[]
   ).map(mapRowToParticipantReproducerMilestone);
 
-  const annualServiceMetric = serviceRes.data
-    ? mapRowToAnnualServiceMetric(serviceRes.data as AnnualServiceMetricRow)
-    : null;
+  const allAnnualServiceMetrics = (
+    (serviceRes.data ?? []) as AnnualServiceMetricRow[]
+  ).map(mapRowToAnnualServiceMetric);
+  const annualServiceMetric =
+    allAnnualServiceMetrics.find(
+      (metric) => metric.calendarYear === calendarYear,
+    ) ?? null;
 
   const allSnapshots = (
     (snapshotsRes.data ?? []) as BlessUploadSnapshotRow[]
@@ -534,12 +536,15 @@ export async function fetchDashboardMetrics(
     allSnapshots[0] ??
     null;
 
-  let blessRows: BlessLightSnapshotEntry[] = [];
-  if (selectedBlessSnapshot) {
+  let allBlessRows: BlessLightSnapshotEntry[] = [];
+  if (allSnapshots.length > 0) {
     const { data: rowsData, error: rowsError } = await client
       .from("bless_light_snapshot_rows")
       .select("*")
-      .eq("snapshot_id", selectedBlessSnapshot.id);
+      .in(
+        "snapshot_id",
+        allSnapshots.map((snapshot) => snapshot.id),
+      );
 
     if (rowsError) {
       throw new Error(
@@ -547,10 +552,13 @@ export async function fetchDashboardMetrics(
       );
     }
 
-    blessRows = ((rowsData ?? []) as BlessLightSnapshotRow[]).map(
+    allBlessRows = ((rowsData ?? []) as BlessLightSnapshotRow[]).map(
       mapRowToBlessLightSnapshotEntry,
     );
   }
+  const blessRows = selectedBlessSnapshot
+    ? allBlessRows.filter((row) => row.snapshotId === selectedBlessSnapshot.id)
+    : [];
 
   const chairStates = (
     (chairStatesRes.data ?? []) as ParticipantChairStateRow[]
@@ -619,9 +627,85 @@ export async function fetchDashboardMetrics(
 
   for (const m of milestones) yearSet.add(m.firstReproducerYear);
 
+  const availableYears = Array.from(yearSet).sort((a, b) => a - b);
+  const activeAttendanceByYear = new Map(
+    allUploads
+      .filter(
+        (upload) =>
+          upload.uploadType === "attendance" && upload.isActiveForYear,
+      )
+      .map((upload) => [upload.calendarYear, upload]),
+  );
+  const annualServiceByYear = new Map(
+    allAnnualServiceMetrics.map((metric) => [metric.calendarYear, metric]),
+  );
+  const latestBlessSnapshotByYear = new Map<number, BlessUploadSnapshot>();
+  for (const snapshot of allSnapshots) {
+    const current = latestBlessSnapshotByYear.get(snapshot.calendarYear);
+    if (
+      !current ||
+      snapshot.uploadedAt.getTime() > current.uploadedAt.getTime()
+    ) {
+      latestBlessSnapshotByYear.set(snapshot.calendarYear, snapshot);
+    }
+  }
+
+  const firstTimeReproducerCountsByYear: Record<number, number | null> = {};
+  const percentages = availableYears.map((year) => {
+    const attendanceUpload = activeAttendanceByYear.get(year) ?? null;
+    const uploadSummary = attendanceUpload?.summary;
+    const attendanceCount =
+      attendanceUpload && attendanceUpload.rawRowCount > 0
+        ? attendanceUpload.rawRowCount
+        : null;
+    const conversionCount =
+      readSummaryNumber(uploadSummary, "conversionCount") ?? 0;
+    const annualReproducerCount =
+      readSummaryNumber(uploadSummary, "annualReproducerCount") ?? 0;
+    const snapshot = latestBlessSnapshotByYear.get(year) ?? null;
+    const snapshotRows = snapshot
+      ? allBlessRows.filter((row) => row.snapshotId === snapshot.id)
+      : [];
+    const peerToPeerCare = computePeerToPeerCareFromRows(
+      snapshotRows,
+      year,
+      attendanceCount,
+    );
+    const milestoneCount = milestones.filter(
+      (milestone) => milestone.firstReproducerYear === year,
+    ).length;
+    const fallbackFirstTimeCount =
+      readSummaryNumber(uploadSummary, "firstTimeReproducerCount") ?? null;
+    firstTimeReproducerCountsByYear[year] =
+      milestones.length > 0 ? milestoneCount : fallbackFirstTimeCount;
+
+    return {
+      year,
+      conversionGrowthRate:
+        readSummaryNumber(uploadSummary, "conversionGrowthRate") ??
+        (attendanceCount !== null ? conversionCount / attendanceCount : null),
+      servicePercentage:
+        annualServiceByYear.get(year)?.servicePercentage ?? null,
+      peerToPeerCarePercentage: peerToPeerCare.percentage,
+      reproducerPercentage:
+        readSummaryNumber(uploadSummary, "reproducerPercentage") ??
+        (attendanceCount !== null
+          ? annualReproducerCount / attendanceCount
+          : null),
+    };
+  });
+
+  const reproductionAndMultiplication = availableYears.map((year) => ({
+    year,
+    peopleDisciplingNewBelievers:
+      chairAggregation.reproduction.disciplingNewBelieversByYear[year] ?? null,
+    spiritualGrandparents:
+      chairAggregation.multiplication.spiritualGrandparentsByYear[year] ?? null,
+  }));
+
   return {
     calendarYear,
-    availableYears: Array.from(yearSet).sort((a, b) => b - a),
+    availableYears: [...availableYears].sort((a, b) => b - a),
     majorMetric1Conversions: {
       conversionCount,
       attendanceRowCount,
@@ -665,5 +749,10 @@ export async function fetchDashboardMetrics(
     chairBreakdown: chairAggregation.chairBreakdown,
     chairMovement: chairAggregation.chairMovement,
     blessNeighborhoods: aggregateBlessNeighborhoods(blessRows),
+    multiYearSeries: {
+      percentages,
+      reproductionAndMultiplication,
+      firstTimeReproducerCountsByYear,
+    },
   };
 }

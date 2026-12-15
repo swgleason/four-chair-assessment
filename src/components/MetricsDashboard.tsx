@@ -11,6 +11,8 @@ import {
 import type {
   BlessMetricTotals,
   MetricsCsvUploadType,
+  MetricsPercentageYearPoint,
+  MetricsReproductionYearPoint,
 } from "../types/metricsDashboard";
 
 export interface MetricsDashboardProps {
@@ -52,13 +54,214 @@ function formatTimestamp(date: Date): string {
   return date.toISOString().replace("T", " ").slice(0, 16) + " UTC";
 }
 
-function buildYearOptions(availableYears: readonly number[], selected: number): number[] {
+function buildYearOptions(
+  availableYears: readonly number[],
+  selected: number,
+): number[] {
   const set = new Set<number>(availableYears);
   for (let y = CURRENT_YEAR - 4; y <= CURRENT_YEAR + 1; y++) {
     set.add(y);
   }
   set.add(selected);
   return Array.from(set).sort((a, b) => b - a);
+}
+
+interface MultiYearChartSeries<T> {
+    key: keyof T;
+    label: string;
+    className: string;
+    formatValue: (value: number) => string;
+    toChartValue?: (value: number) => number;
+}
+
+interface MultiYearChartProps<T> {
+    title: string;
+    description: string;
+    points: readonly T[];
+    series: readonly MultiYearChartSeries<T>[];
+    scaleMax?: number;
+}
+
+function MultiYearChart<T extends { year: number }>({
+    title,
+    description,
+    points,
+    series,
+    scaleMax = 100,
+}: MultiYearChartProps<T>) {
+    const width = 720;
+    const height = 240;
+    const plotLeft = 48;
+    const plotRight = 16;
+    const plotTop = 18;
+    const plotBottom = 42;
+    const plotWidth = width - plotLeft - plotRight;
+    const plotHeight = height - plotTop - plotBottom;
+    const xForIndex = (index: number) =>
+      points.length <= 1
+        ? plotLeft + plotWidth / 2
+        : plotLeft + (index / (points.length - 1)) * plotWidth;
+    const yForValue = (value: number) =>
+      plotTop +
+      plotHeight -
+      (Math.max(0, Math.min(scaleMax, value)) / scaleMax) * plotHeight;
+
+    return (
+      <section className="metrics-multi-year-card" aria-label={title}>
+        <div className="metrics-panel-header">
+          <h3>{title}</h3>
+          <p>{description}</p>
+        </div>
+        <div className="metrics-chart-legend">
+          {series.map((item) => (
+            <span key={String(item.key)} className={item.className}>
+              {item.label}
+            </span>
+          ))}
+          <span className="metrics-chart-missing-key">○ Missing/un-uploaded</span>
+        </div>
+        <div className="metrics-chart-scroll">
+          <svg
+            className="metrics-multi-year-svg"
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label={title}
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {[0, 25, 50, 75, 100].map((tick) => {
+              const y = yForValue(tick);
+              return (
+                <g key={tick} className="metrics-chart-grid">
+                  <line x1={plotLeft} y1={y} x2={width - plotRight} y2={y} />
+                  <text x={plotLeft - 8} y={y + 4} textAnchor="end">
+                    {tick}
+                  </text>
+                </g>
+              );
+            })}
+            {points.map((point, index) => (
+              <text
+                key={point.year}
+                className="metrics-chart-year"
+                x={xForIndex(index)}
+                y={height - 12}
+                textAnchor="middle"
+              >
+                {point.year}
+              </text>
+            ))}
+            {series.map((item, seriesIndex) => {
+              const available = points
+                .map((point, index) => ({
+                  value: point[item.key] as number | null,
+                  index,
+                }))
+                .filter(
+                  (entry): entry is { value: number; index: number } =>
+                    entry.value !== null && Number.isFinite(entry.value),
+                );
+              let previousIndex = -2;
+              const path = available
+                .map((entry) => {
+                  const command =
+                    entry.index === previousIndex + 1 ? "L" : "M";
+                  previousIndex = entry.index;
+                  const chartValue = item.toChartValue?.(entry.value) ?? entry.value;
+                  return `${command} ${xForIndex(entry.index)} ${yForValue(chartValue)}`;
+                })
+                .join(" ");
+              return (
+                <g key={String(item.key)} data-series={String(item.key)}>
+                  {path && (
+                    <path
+                      className={`metrics-chart-line ${item.className}`}
+                      d={path}
+                    />
+                  )}
+                  {points.map((point, index) => {
+                    const value = point[item.key] as number | null;
+                    const missing = value === null || !Number.isFinite(value);
+                    return missing ? (
+                      <circle
+                        key={point.year}
+                        className="metrics-chart-missing"
+                        cx={xForIndex(index)}
+                        cy={yForValue(0) - seriesIndex * 8}
+                        r={5}
+                        data-year={point.year}
+                        data-missing="true"
+                      />
+                    ) : (
+                      <circle
+                        key={point.year}
+                        className={`metrics-chart-point ${item.className}`}
+                        cx={xForIndex(index)}
+                        cy={yForValue(item.toChartValue?.(value) ?? value)}
+                        r={5}
+                        data-year={point.year}
+                        data-value={item.formatValue(value)}
+                      />
+                    );
+                  })}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+        <div className="metrics-chart-data-status">
+          {series.map((item) => {
+            const missingYears = points
+              .filter((point) => {
+                const value = point[item.key] as number | null;
+                return value === null || !Number.isFinite(value);
+              })
+              .map((point) => point.year);
+            return (
+              <span key={String(item.key)}>
+                {item.label}:{" "}
+                {missingYears.length > 0
+                  ? `Missing ${missingYears.join(", ")}`
+                  : "data for every year"}
+              </span>
+            );
+          })}
+        </div>
+      </section>
+    );
+}
+
+export function buildMetricsJsonExport(
+    snapshot: DashboardMetricsSnapshot,
+    generatedAt: Date,
+  ) {
+    return {
+      reportMetadata: {
+        calendarYear: snapshot.calendarYear,
+        generatedAt: generatedAt.toISOString(),
+        activeAttendanceUpload:
+          snapshot.majorMetric1Conversions.activeAttendanceUpload === null
+            ? null
+            : {
+                fileName:
+                  snapshot.majorMetric1Conversions.activeAttendanceUpload.fileName,
+                rawRowCount:
+                  snapshot.majorMetric1Conversions.activeAttendanceUpload
+                    .rawRowCount,
+              },
+        activeBlessSnapshot:
+          snapshot.majorMetric2Service.latestBlessSnapshot === null
+            ? null
+            : {
+                fileName:
+                  snapshot.majorMetric2Service.latestBlessSnapshot.fileName,
+                calendarYear:
+                  snapshot.majorMetric2Service.latestBlessSnapshot.calendarYear,
+                uploadedAt:
+                  snapshot.majorMetric2Service.latestBlessSnapshot.uploadedAt.toISOString(),
+              },
+      },
+      multiYearSeries: snapshot.multiYearSeries,
+    };
 }
 
 interface YearlyBarChartProps {
@@ -255,6 +458,20 @@ export function MetricsDashboard({
   const availableBlessSnapshots =
     snapshot?.majorMetric2Service.availableBlessSnapshots ?? [];
 
+  function handleExportJson() {
+    if (!snapshot) return;
+    const payload = buildMetricsJsonExport(snapshot, reportGeneratedAt);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `discipleship-metrics-${snapshot.calendarYear}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <section
       className="metrics-dashboard-section"
@@ -297,6 +514,14 @@ export function MetricsDashboard({
             onClick={() => window.print()}
           >
             Print Report
+          </button>
+          <button
+            type="button"
+            className="button button-secondary admin-btn-sm"
+            onClick={handleExportJson}
+            disabled={!snapshot}
+          >
+            Export JSON
           </button>
         </div>
       </div>
@@ -432,6 +657,114 @@ export function MetricsDashboard({
                 Values labeled with a year describe that calendar year. “All
                 Years” values are cumulative. Percentages compare people to the
                 active attendance upload for the selected year.
+              </p>
+            </div>
+          </section>
+
+          <MultiYearChart<MetricsPercentageYearPoint>
+            title="Multi-Year Rates & Percentages"
+            description="Year-over-year percentages. Hollow markers indicate missing or un-uploaded data."
+            points={snapshot.multiYearSeries.percentages}
+            series={[
+              {
+                key: "conversionGrowthRate",
+                label: "Conversion Growth Rate %",
+                className: "metrics-series-conversion",
+                formatValue: (value) => `${(value * 100).toFixed(1)}%`,
+                toChartValue: (value) => value * 100,
+              },
+              {
+                key: "servicePercentage",
+                label: "Service Team %",
+                className: "metrics-series-service",
+                formatValue: (value) => `${value.toFixed(1)}%`,
+              },
+              {
+                key: "peerToPeerCarePercentage",
+                label: "Peer-to-Peer Care %",
+                className: "metrics-series-peer",
+                formatValue: (value) => `${(value * 100).toFixed(1)}%`,
+                toChartValue: (value) => value * 100,
+              },
+              {
+                key: "reproducerPercentage",
+                label: "Reproducer %",
+                className: "metrics-series-reproducer",
+                formatValue: (value) => `${(value * 100).toFixed(1)}%`,
+                toChartValue: (value) => value * 100,
+              },
+            ]}
+          />
+
+          <section className="metrics-multi-year-card" aria-label="Multi-Year Reproduction and Multiplication">
+            <div className="metrics-panel-header">
+              <h3>Multi-Year Reproduction &amp; Multiplication</h3>
+              <p>
+                People Discipling New Believers and Spiritual Grandparents by
+                calendar year.
+              </p>
+            </div>
+            <MultiYearChart<MetricsReproductionYearPoint>
+              title="Reproduction & Multiplication by Year"
+              description="Counts by calendar year. Hollow markers indicate missing data."
+              points={snapshot.multiYearSeries.reproductionAndMultiplication}
+              series={[
+                {
+                  key: "peopleDisciplingNewBelievers",
+                  label: "People Discipling New Believers",
+                  className: "metrics-series-reproduction",
+                  formatValue: (value) => String(value),
+                },
+                {
+                  key: "spiritualGrandparents",
+                  label: "Spiritual Grandparents",
+                  className: "metrics-series-multiplication",
+                  formatValue: (value) => String(value),
+                },
+              ]}
+              scaleMax={Math.max(
+                1,
+                ...snapshot.multiYearSeries.reproductionAndMultiplication.flatMap(
+                  (point) => [
+                    point.peopleDisciplingNewBelievers ?? 0,
+                    point.spiritualGrandparents ?? 0,
+                  ],
+                ),
+              )}
+            />
+            <div className="metrics-multi-year-totals">
+              <p>
+                People Discipling New Believers:{" "}
+                <strong>
+                  {snapshot.majorMetric3Reproduction.disciplingNewBelieversForYear}
+                </strong>{" "}
+                in {snapshot.calendarYear};{" "}
+                <strong>
+                  {snapshot.majorMetric3Reproduction.disciplingNewBelieversAllYears}
+                </strong>{" "}
+                all-years
+              </p>
+              <p>
+                Spiritual Grandparents:{" "}
+                <strong>
+                  {snapshot.majorMetric4Multiplication.spiritualGrandparentsForYear}
+                </strong>{" "}
+                in {snapshot.calendarYear};{" "}
+                <strong>
+                  {snapshot.majorMetric4Multiplication.spiritualGrandparentsAllYears}
+                </strong>{" "}
+                all-years
+              </p>
+              <p>
+                First-Time Reproducers:{" "}
+                <strong>
+                  {snapshot.majorMetric1Conversions.firstTimeReproducerCountForYear}
+                </strong>{" "}
+                in {snapshot.calendarYear};{" "}
+                <strong>
+                  {snapshot.majorMetric1Conversions.firstTimeReproducerCountAllYears}
+                </strong>{" "}
+                all-time
               </p>
             </div>
           </section>

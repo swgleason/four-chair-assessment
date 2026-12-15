@@ -1709,6 +1709,121 @@ h3 {
   margin: 0 0 0.85rem;
 }
 
+.metrics-multi-year-card {
+  padding: 1.25rem;
+  border: 1px solid rgb(88 103 95 / 20%);
+  border-radius: 0.9rem;
+  background: var(--color-surface);
+}
+
+.metrics-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.metrics-chart-legend span::before {
+  content: "●";
+  margin-right: 0.35rem;
+}
+
+.metrics-chart-legend .metrics-chart-missing-key::before {
+  content: "○";
+}
+
+.metrics-series-conversion {
+  color: #176b87;
+}
+
+.metrics-series-service {
+  color: #7a4f14;
+}
+
+.metrics-series-peer {
+  color: #6b3f86;
+}
+
+.metrics-series-reproducer {
+  color: #a33b20;
+}
+
+.metrics-series-reproduction {
+  color: #176b87;
+}
+
+.metrics-series-multiplication {
+  color: #7a4f14;
+}
+
+.metrics-chart-scroll {
+  overflow-x: auto;
+}
+
+.metrics-multi-year-svg {
+  display: block;
+  width: 100%;
+  min-width: 40rem;
+  height: auto;
+  background: #fff;
+}
+
+.metrics-chart-grid line {
+  stroke: #d5dad7;
+  stroke-width: 1;
+}
+
+.metrics-chart-grid text,
+.metrics-chart-year {
+  fill: var(--color-muted);
+  font-size: 11px;
+}
+
+.metrics-chart-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.metrics-chart-point {
+  fill: #fff;
+  stroke: currentColor;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.metrics-chart-missing {
+  fill: #fff;
+  stroke: #686868;
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.metrics-chart-data-status {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.metrics-multi-year-totals {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(88 103 95 / 14%);
+}
+
+.metrics-multi-year-totals p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
 .metrics-report-meta {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
@@ -2128,6 +2243,7 @@ h3 {
 
   .metrics-topbar,
   .metrics-report-header,
+  .metrics-multi-year-card,
   .metrics-card,
   .metrics-panel,
   .metrics-delta-card,
@@ -2145,10 +2261,12 @@ h3 {
   .metrics-card,
   .metrics-panel,
   .metrics-report-header,
+  .metrics-multi-year-card,
   .metrics-delta-card,
   .metrics-chair-pill,
   .metrics-transition-item,
   .metrics-neighborhood-table,
+  .metrics-multi-year-svg,
   .metrics-bar-chart,
   .metrics-stat,
   .metrics-panel-header,
@@ -2162,6 +2280,7 @@ h3 {
   .metrics-card h3,
   .metrics-panel h3,
   .metrics-report-header h3,
+  .metrics-multi-year-card h3,
   .metrics-panel-header h3,
   .metrics-transitions h4,
   .metrics-how-to-read h4 {
@@ -2191,6 +2310,32 @@ h3 {
   .metrics-delta-meta,
   .metrics-empty-note {
     color: #222 !important;
+  }
+
+  .metrics-chart-scroll {
+    overflow: visible;
+  }
+
+  .metrics-multi-year-svg {
+    width: 100%;
+    min-width: 0;
+    max-height: 3.1in;
+  }
+
+  .metrics-chart-grid line {
+    stroke: #777 !important;
+  }
+
+  .metrics-chart-grid text,
+  .metrics-chart-year {
+    fill: #000 !important;
+  }
+
+  .metrics-chart-line,
+  .metrics-chart-point,
+  .metrics-chart-missing {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .metrics-bar-fill {

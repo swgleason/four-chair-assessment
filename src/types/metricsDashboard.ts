@@ -182,6 +182,26 @@ export interface ParticipantReproducerMilestone {
   updatedAt: Date;
 }
 
+export interface MetricsPercentageYearPoint {
+  year: number;
+  conversionGrowthRate: number | null;
+  servicePercentage: number | null;
+  peerToPeerCarePercentage: number | null;
+  reproducerPercentage: number | null;
+}
+
+export interface MetricsReproductionYearPoint {
+  year: number;
+  peopleDisciplingNewBelievers: number | null;
+  spiritualGrandparents: number | null;
+}
+
+export interface MultiYearMetricsSeries {
+  percentages: MetricsPercentageYearPoint[];
+  reproductionAndMultiplication: MetricsReproductionYearPoint[];
+  firstTimeReproducerCountsByYear: Record<number, number | null>;
+}
+
 // ============================================================
 // Shared internal validation & parsing helpers
 // ============================================================

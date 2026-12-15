@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { DashboardMetricsSnapshot } from "../lib/metricsAggregationService";
 import type { BlessUploadSnapshot } from "../types/metricsDashboard";
 import { AdminDashboard } from "./AdminDashboard";
-import { MetricsDashboard } from "./MetricsDashboard";
+import {
+  buildMetricsJsonExport,
+  MetricsDashboard,
+} from "./MetricsDashboard";
 
 function makeBlessSnapshot(
   overrides: Partial<BlessUploadSnapshot> = {},
@@ -165,6 +168,53 @@ function makeSnapshot(
         totalStoryEvents: 19,
       },
     ],
+    multiYearSeries: {
+      percentages: [
+        {
+          year: 2024,
+          conversionGrowthRate: 0.04,
+          servicePercentage: 20,
+          peerToPeerCarePercentage: 0.1,
+          reproducerPercentage: 0.12,
+        },
+        {
+          year: 2025,
+          conversionGrowthRate: null,
+          servicePercentage: null,
+          peerToPeerCarePercentage: 0.11,
+          reproducerPercentage: null,
+        },
+        {
+          year: 2026,
+          conversionGrowthRate: 0.05,
+          servicePercentage: 22.5,
+          peerToPeerCarePercentage: 0.125,
+          reproducerPercentage: 0.15,
+        },
+      ],
+      reproductionAndMultiplication: [
+        {
+          year: 2024,
+          peopleDisciplingNewBelievers: 5,
+          spiritualGrandparents: 3,
+        },
+        {
+          year: 2025,
+          peopleDisciplingNewBelievers: null,
+          spiritualGrandparents: 4,
+        },
+        {
+          year: 2026,
+          peopleDisciplingNewBelievers: 8,
+          spiritualGrandparents: 4,
+        },
+      ],
+      firstTimeReproducerCountsByYear: {
+        2024: 5,
+        2025: null,
+        2026: 7,
+      },
+    },
     ...overrides,
   };
 }
@@ -209,6 +259,40 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain("Spiritual Grandparents");
     expect(markup).toContain("4-Chair Movement");
     expect(markup).toContain("BLESS Neighborhoods");
+  });
+
+  it("renders multi-year percentage and reproduction charts with missing-year markers", () => {
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={makeSnapshot()} />,
+    );
+
+    expect(markup).toContain("Multi-Year Rates &amp; Percentages");
+    expect(markup).toContain('data-series="conversionGrowthRate"');
+    expect(markup).toContain('data-series="servicePercentage"');
+    expect(markup).toContain('data-series="peerToPeerCarePercentage"');
+    expect(markup).toContain('data-series="reproducerPercentage"');
+    expect(markup).toContain('data-year="2025" data-missing="true"');
+    expect(markup).toContain("Conversion Growth Rate %: Missing 2025");
+    expect(markup).toContain("Multi-Year Reproduction &amp; Multiplication");
+    expect(markup).toContain('data-series="peopleDisciplingNewBelievers"');
+    expect(markup).toContain('data-series="spiritualGrandparents"');
+    expect(markup).toContain("First-Time Reproducers:");
+    expect(markup).toContain("all-time");
+  });
+
+  it("includes multi-year series in the JSON export payload", () => {
+    const snapshot = makeSnapshot();
+    const payload = buildMetricsJsonExport(
+      snapshot,
+      new Date("2026-06-20T12:00:00.000Z"),
+    );
+
+    expect(payload.multiYearSeries).toEqual(snapshot.multiYearSeries);
+    expect(payload.reportMetadata.calendarYear).toBe(2026);
+    expect(payload.reportMetadata.activeAttendanceUpload).toEqual({
+      fileName: "currently-attending-ocupc-2026.csv",
+      rawRowCount: 240,
+    });
   });
 
   it("renders Major Metrics 1-4 with year-scoped and all-years totals", () => {
