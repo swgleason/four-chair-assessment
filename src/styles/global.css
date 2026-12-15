@@ -1698,6 +1698,64 @@ h3 {
   font-size: 1.5rem;
 }
 
+.metrics-report-header {
+  padding: 1.25rem;
+  border: 1px solid rgb(88 103 95 / 20%);
+  border-radius: 0.9rem;
+  background: var(--color-surface);
+}
+
+.metrics-report-header h3 {
+  margin: 0 0 0.85rem;
+}
+
+.metrics-report-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.metrics-report-meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.metrics-report-meta dt {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metrics-report-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.metrics-how-to-read {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgb(88 103 95 / 14%);
+}
+
+.metrics-how-to-read h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.9375rem;
+}
+
+.metrics-how-to-read p,
+.metrics-definition {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
 .metrics-subtitle {
   margin: 0;
   color: var(--color-muted);
@@ -2036,4 +2094,111 @@ h3 {
   color: var(--color-muted);
   font-size: 0.875rem;
   font-style: italic;
+}
+
+@media print {
+  @page {
+    margin: 0.5in;
+  }
+
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .page-shell,
+  .admin-shell {
+    width: 100%;
+    max-width: none;
+    min-height: auto;
+    padding: 0;
+  }
+
+  .metrics-dashboard-section {
+    gap: 0.75rem;
+  }
+
+  .metrics-topbar,
+  .metrics-report-header,
+  .metrics-card,
+  .metrics-panel,
+  .metrics-delta-card,
+  .metrics-chair-pill,
+  .metrics-transition-item,
+  .metrics-neighborhood-table,
+  .metrics-neighborhood-table th,
+  .metrics-neighborhood-table td {
+    border-color: #333 !important;
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+
+  .metrics-card,
+  .metrics-panel,
+  .metrics-report-header,
+  .metrics-delta-card,
+  .metrics-chair-pill,
+  .metrics-transition-item,
+  .metrics-neighborhood-table,
+  .metrics-bar-chart,
+  .metrics-stat,
+  .metrics-panel-header,
+  .metrics-how-to-read,
+  h3,
+  h4 {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .metrics-card h3,
+  .metrics-panel h3,
+  .metrics-report-header h3,
+  .metrics-panel-header h3,
+  .metrics-transitions h4,
+  .metrics-how-to-read h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .metrics-neighborhood-table {
+    font-size: 8pt;
+  }
+
+  .metrics-neighborhood-table th {
+    font-weight: 700;
+  }
+
+  .metrics-table-scroll {
+    overflow: visible;
+  }
+
+  .metrics-definition,
+  .metrics-how-to-read p,
+  .metrics-report-meta dt,
+  .metrics-report-meta dd,
+  .metrics-stat-label,
+  .metrics-stat-meta,
+  .metrics-panel-header p,
+  .metrics-delta-meta,
+  .metrics-empty-note {
+    color: #222 !important;
+  }
+
+  .metrics-bar-fill {
+    background: #333 !important;
+  }
+
+  .metrics-bar-track {
+    border: 1px solid #333;
+    background: #fff !important;
+  }
 }

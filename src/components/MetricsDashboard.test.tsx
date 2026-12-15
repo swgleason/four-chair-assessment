@@ -60,7 +60,17 @@ function makeSnapshot(
       firstTimeReproducerCount: 7,
       firstTimeReproducerCountForYear: 7,
       firstTimeReproducerCountAllYears: 19,
-      activeAttendanceUpload: null,
+      activeAttendanceUpload: {
+        id: "attendance-2026",
+        uploadType: "attendance",
+        fileName: "currently-attending-ocupc-2026.csv",
+        calendarYear: 2026,
+        uploadedAt: new Date("2026-06-10T10:00:00.000Z"),
+        rawRowCount: 240,
+        deduplicatedEmailCount: 240,
+        isActiveForYear: true,
+        summary: {},
+      },
     },
     majorMetric2Service: {
       servicePercentage: 22.5,
@@ -173,6 +183,32 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain('value="service_team"');
     expect(markup).toContain('value="bless_lights"');
     expect(markup).toContain("Upload &amp; Process CSV");
+    expect(markup).toContain('class="metrics-year-controls no-print"');
+    expect(markup).toContain('class="metrics-upload-panel no-print"');
+    expect(markup).toContain('class="metrics-snapshot-picker no-print"');
+    expect(markup).toContain(
+      'class="button button-primary admin-btn-sm">Print Report</button>',
+    );
+  });
+
+  it("renders report metadata and plain-language explanations", () => {
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={makeSnapshot()} />,
+    );
+
+    expect(markup).toContain("Report Summary");
+    expect(markup).toContain("Report generated");
+    expect(markup).toContain("currently-attending-ocupc-2026.csv");
+    expect(markup).toContain("240 rows");
+    expect(markup).toContain("lights_2026_06.csv");
+    expect(markup).toContain("How to Read This Report");
+    expect(markup).toContain("Conversions shows");
+    expect(markup).toContain("Option A Peer-to-Peer Care");
+    expect(markup).toContain("BLESS Delta Arrows");
+    expect(markup).toContain("People Discipling New Believers");
+    expect(markup).toContain("Spiritual Grandparents");
+    expect(markup).toContain("4-Chair Movement");
+    expect(markup).toContain("BLESS Neighborhoods");
   });
 
   it("renders Major Metrics 1-4 with year-scoped and all-years totals", () => {
@@ -251,5 +287,7 @@ describe("MetricsDashboard", () => {
 
     expect(markup).toContain("Disciple-Making Metrics");
     expect(markup).toContain("admin-nav-button is-active");
+    expect(markup).toContain('class="admin-header no-print"');
+    expect(markup).toContain('class="admin-main-nav no-print"');
   });
 });

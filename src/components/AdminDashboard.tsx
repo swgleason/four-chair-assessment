@@ -706,7 +706,7 @@ export function AdminDashboard({
   return (
     <main className="page-shell admin-shell">
       {/* Admin Header */}
-      <header className="admin-header">
+      <header className="admin-header no-print">
         <div className="admin-header-left">
           <HomeLogo
             onNavigateHome={onNavigateHome}
@@ -744,7 +744,10 @@ export function AdminDashboard({
       </header>
 
       {/* Main View Navigation Tabs */}
-      <nav className="admin-main-nav" aria-label="Admin Navigation Tabs">
+      <nav
+        className="admin-main-nav no-print"
+        aria-label="Admin Navigation Tabs"
+      >
         <button
           type="button"
           className={`admin-nav-button ${adminView === "links" ? "is-active" : ""}`}

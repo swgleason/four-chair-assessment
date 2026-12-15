@@ -120,6 +120,7 @@ export function MetricsDashboard({
   const [snapshot, setSnapshot] = useState<DashboardMetricsSnapshot | null>(
     initialSnapshot ?? null,
   );
+  const [reportGeneratedAt] = useState(() => new Date());
   const [loading, setLoading] = useState<boolean>(!initialSnapshot);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -249,6 +250,8 @@ export function MetricsDashboard({
 
   const activeBlessSnapshot =
     snapshot?.majorMetric2Service.latestBlessSnapshot ?? null;
+  const activeAttendanceUpload =
+    snapshot?.majorMetric1Conversions.activeAttendanceUpload ?? null;
   const availableBlessSnapshots =
     snapshot?.majorMetric2Service.availableBlessSnapshots ?? [];
 
@@ -266,7 +269,7 @@ export function MetricsDashboard({
             calendar year and across all years.
           </p>
         </div>
-        <div className="metrics-year-controls">
+        <div className="metrics-year-controls no-print">
           <label htmlFor="dashboard-year-select">Dashboard Year</label>
           <select
             id="dashboard-year-select"
@@ -288,12 +291,19 @@ export function MetricsDashboard({
           >
             {loading ? "Loading..." : "Refresh"}
           </button>
+          <button
+            type="button"
+            className="button button-primary admin-btn-sm"
+            onClick={() => window.print()}
+          >
+            Print Report
+          </button>
         </div>
       </div>
 
       {/* CSV Upload Workflow Panel */}
       <form
-        className="metrics-upload-panel"
+        className="metrics-upload-panel no-print"
         onSubmit={handleCsvUploadSubmit}
         aria-label="CSV Metrics Upload"
       >
@@ -388,12 +398,55 @@ export function MetricsDashboard({
 
       {snapshot && (
         <>
+          <section className="metrics-report-header" aria-label="Report Summary">
+            <h3>Report Summary</h3>
+            <dl className="metrics-report-meta">
+              <div>
+                <dt>Calendar year</dt>
+                <dd>{snapshot.calendarYear}</dd>
+              </div>
+              <div>
+                <dt>Report generated</dt>
+                <dd>{formatTimestamp(reportGeneratedAt)}</dd>
+              </div>
+              <div>
+                <dt>Active attendance upload</dt>
+                <dd>
+                  {activeAttendanceUpload
+                    ? `${activeAttendanceUpload.fileName} · ${activeAttendanceUpload.rawRowCount} rows`
+                    : "No active attendance upload"}
+                </dd>
+              </div>
+              <div>
+                <dt>Active BLESS snapshot</dt>
+                <dd>
+                  {activeBlessSnapshot
+                    ? `${activeBlessSnapshot.fileName} · ${activeBlessSnapshot.calendarYear} · ${formatTimestamp(activeBlessSnapshot.uploadedAt)}`
+                    : "No active BLESS snapshot"}
+                </dd>
+              </div>
+            </dl>
+            <div className="metrics-how-to-read">
+              <h4>How to Read This Report</h4>
+              <p>
+                Values labeled with a year describe that calendar year. “All
+                Years” values are cumulative. Percentages compare people to the
+                active attendance upload for the selected year.
+              </p>
+            </div>
+          </section>
+
           {/* Four Major Metrics Cards */}
           <div className="metrics-cards-grid">
             {/* Major Metric 1: Conversions */}
             <article className="metrics-card" aria-label="Major Metric 1: Conversions">
               <div className="metrics-card-kicker">Major Metric 1 · {snapshot.calendarYear}</div>
               <h3>Conversions</h3>
+              <p className="metrics-definition">
+                Conversions shows the share of the active attendance file who
+                became believers and the people who first reproduced in the
+                selected year.
+              </p>
               <div className="metrics-stat-row">
                 <div className="metrics-stat">
                   <span className="metrics-stat-label">Conversion Growth Rate</span>
@@ -426,6 +479,11 @@ export function MetricsDashboard({
             <article className="metrics-card" aria-label="Major Metric 2: Service">
               <div className="metrics-card-kicker">Major Metric 2 · {snapshot.calendarYear}</div>
               <h3>Service</h3>
+              <p className="metrics-definition">
+                Service compares the service-team roster with attendance,
+                while Option A Peer-to-Peer Care counts people with Share
+                activity in the selected year.
+              </p>
               <div className="metrics-stat-row">
                 <div className="metrics-stat">
                   <span className="metrics-stat-label">Service Team %</span>
@@ -462,7 +520,7 @@ export function MetricsDashboard({
                     {formatTimestamp(activeBlessSnapshot.uploadedAt)}
                   </p>
                   {availableBlessSnapshots.length > 1 && (
-                    <div className="metrics-snapshot-picker">
+                    <div className="metrics-snapshot-picker no-print">
                       <label htmlFor="bless-snapshot-select">Inspect Snapshot</label>
                       <select
                         id="bless-snapshot-select"
@@ -487,6 +545,10 @@ export function MetricsDashboard({
             <article className="metrics-card" aria-label="Major Metric 3: Reproduction">
               <div className="metrics-card-kicker">Major Metric 3 · {snapshot.calendarYear} &amp; All Years</div>
               <h3>Reproduction</h3>
+              <p className="metrics-definition">
+                People Discipling New Believers shows selected-year and
+                all-years totals for people currently discipling new believers.
+              </p>
               <div className="metrics-stat-row">
                 <div className="metrics-stat">
                   <span className="metrics-stat-label">
@@ -528,6 +590,10 @@ export function MetricsDashboard({
             <article className="metrics-card" aria-label="Major Metric 4: Multiplication">
               <div className="metrics-card-kicker">Major Metric 4 · {snapshot.calendarYear} &amp; All Years</div>
               <h3>Multiplication</h3>
+              <p className="metrics-definition">
+                Spiritual Grandparents shows selected-year and all-years totals
+                for people who have multiplied beyond their own disciples.
+              </p>
               <div className="metrics-stat-row">
                 <div className="metrics-stat">
                   <span className="metrics-stat-label">
@@ -567,6 +633,10 @@ export function MetricsDashboard({
               <p>
                 Compares the active snapshot&apos;s net-new change against the
                 immediately preceding BLESS upload.
+              </p>
+              <p className="metrics-definition">
+                BLESS Delta Arrows compare the active snapshot&apos;s net-new
+                change with the immediately preceding upload.
               </p>
             </div>
             {snapshot.majorMetric2Service.blessDeltaComparisons.length === 0 ? (
@@ -612,6 +682,10 @@ export function MetricsDashboard({
                 {snapshot.chairBreakdown.totalParticipants} total participants ·{" "}
                 {snapshot.chairMovement.participantsWithMovement} moved across
                 multiple chairs
+              </p>
+              <p className="metrics-definition">
+                4-Chair Movement shows current chair assignments and how many
+                participants have moved between chairs.
               </p>
             </div>
 
@@ -659,6 +733,10 @@ export function MetricsDashboard({
                 {snapshot.blessNeighborhoods.length} neighborhood
                 {snapshot.blessNeighborhoods.length === 1 ? "" : "s"} in active
                 snapshot
+              </p>
+              <p className="metrics-definition">
+                BLESS Neighborhoods groups the active snapshot&apos;s lights
+                and activity totals by neighborhood.
               </p>
             </div>
 
