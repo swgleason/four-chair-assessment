@@ -7,9 +7,11 @@ import {
   computePeerToPeerCareFromRows,
   DISCIPLING_NEW_BELIEVERS_EXCLUSION,
   fetchDashboardMetrics,
+  getNeighborhoodLabel,
   isChair4ScoreAbove14,
   isDisciplingNewBelievers,
   isSpiritualGrandparent,
+  NEIGHBORHOOD_LABELS,
   SPIRITUAL_GRANDPARENTS_EXCLUSION,
 } from "./metricsAggregationService";
 import type { BlessLightSnapshotEntry, BlessUploadSnapshot } from "../types/metricsDashboard";
@@ -233,6 +235,21 @@ describe("aggregateChairMetrics", () => {
 });
 
 describe("aggregateBlessNeighborhoods & computePeerToPeerCareFromRows", () => {
+  it("returns known neighborhood labels and clean fallbacks", () => {
+    expect(
+      getNeighborhoodLabel(" 41-005-0225003 "),
+    ).toBe("Oregon City – South End / McLoughlin (OR, 97045)");
+    expect(NEIGHBORHOOD_LABELS["53-011-0412052"]).toBe(
+      "Vancouver – NE 92nd / Marrion (WA, 98664)",
+    );
+    expect(getNeighborhoodLabel("41-999-0000001", "Test City", "OR", "97045"))
+      .toBe("Test City, OR 97045");
+    expect(getNeighborhoodLabel("41-999-0000001")).toBe(
+      "41-999-0000001",
+    );
+    expect(getNeighborhoodLabel(null)).toBe("Unassigned");
+  });
+
   it("groups BLESS rows by neighborhood and sums all metrics", () => {
     const rows = [
       makeBlessEntry({
@@ -261,6 +278,7 @@ describe("aggregateBlessNeighborhoods & computePeerToPeerCareFromRows", () => {
     expect(neighborhoods).toHaveLength(2);
     expect(neighborhoods[0]).toMatchObject({
       neighborhood: "Oakwood",
+      neighborhoodLabel: "Oceanside, CA 92054",
       lightCount: 2,
       homesAdopted: 5,
       totalPrayers: 20,
@@ -268,6 +286,7 @@ describe("aggregateBlessNeighborhoods & computePeerToPeerCareFromRows", () => {
     });
     expect(neighborhoods[1]).toMatchObject({
       neighborhood: "Unspecified",
+      neighborhoodLabel: "Vista, CA 92054",
       city: "Vista",
       lightCount: 1,
       homesAdopted: 1,

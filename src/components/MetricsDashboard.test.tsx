@@ -154,6 +154,7 @@ function makeSnapshot(
     blessNeighborhoods: [
       {
         neighborhood: "Oakwood",
+        neighborhoodLabel: "Oakwood",
         city: "Oceanside",
         state: "CA",
         zip: "92054",
@@ -166,6 +167,23 @@ function makeSnapshot(
         totalEatEvents: 72,
         totalShareEvents: 44,
         totalStoryEvents: 19,
+      },
+      {
+        neighborhood: "41-005-0225003",
+        neighborhoodLabel:
+          "Oregon City – South End / McLoughlin (OR, 97045)",
+        city: "Oregon City",
+        state: "OR",
+        zip: "97045",
+        lightCount: 8,
+        homesAdopted: 12,
+        homesPrayedFor: 10,
+        believerHomes: 4,
+        totalPrayers: 180,
+        totalListenEvents: 42,
+        totalEatEvents: 31,
+        totalShareEvents: 22,
+        totalStoryEvents: 8,
       },
     ],
     multiYearSeries: {
@@ -293,6 +311,12 @@ describe("MetricsDashboard", () => {
       fileName: "currently-attending-ocupc-2026.csv",
       rawRowCount: 240,
     });
+    expect(payload.blessNeighborhoods[1].neighborhood).toBe(
+      "41-005-0225003",
+    );
+    expect(payload.blessNeighborhoods[1].neighborhoodLabel).toBe(
+      "Oregon City – South End / McLoughlin (OR, 97045)",
+    );
   });
 
   it("renders Major Metrics 1-4 with year-scoped and all-years totals", () => {
@@ -355,6 +379,10 @@ describe("MetricsDashboard", () => {
 
     // Neighborhood table
     expect(markup).toContain("Oakwood");
+    expect(markup).toContain(
+      "Oregon City – South End / McLoughlin (OR, 97045)",
+    );
+    expect(markup).toContain("41-005-0225003");
     expect(markup).toContain("Oceanside CA 92054");
     expect(markup).toContain("410");
   });

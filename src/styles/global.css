@@ -2204,6 +2204,14 @@ h3 {
   background: #f9faf8;
 }
 
+.metrics-neighborhood-code {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 .metrics-empty-note {
   margin: 0;
   color: var(--color-muted);

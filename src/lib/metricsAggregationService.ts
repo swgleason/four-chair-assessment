@@ -239,8 +239,50 @@ export function aggregateChairMetrics(
 // BLESS Neighborhood Breakdown & Delta Comparisons
 // ============================================================
 
+export const NEIGHBORHOOD_LABELS: Record<string, string> = {
+  "41-005-0225003":
+    "Oregon City – South End / McLoughlin (OR, 97045)",
+  "41-005-0225001":
+    "Oregon City – Willamette / Holcomb (OR, 97045)",
+  "41-005-0226061":
+    "Oregon City – Roundtree / McLoughlin (OR, 97045)",
+  "41-005-0230022":
+    "Oregon City – Cloudview / Carus (OR, 97045)",
+  "41-005-0207002":
+    "West Linn – Blankenship / Willamette (OR, 97068)",
+  "53-011-0412052":
+    "Vancouver – NE 92nd / Marrion (WA, 98664)",
+};
+
+export function getNeighborhoodLabel(
+  code: string | null | undefined,
+  city?: string | null,
+  state?: string | null,
+  zip?: string | null,
+): string {
+  const normalizedCode = code?.trim();
+  if (normalizedCode) {
+    const knownLabel = NEIGHBORHOOD_LABELS[normalizedCode];
+    if (knownLabel) return knownLabel;
+  }
+
+  const locationParts = [city?.trim(), state?.trim(), zip?.trim()].filter(
+    (part): part is string => Boolean(part),
+  );
+  if (locationParts.length > 0) {
+    const [locationCity, locationState, locationZip] = locationParts;
+    if (locationCity && locationState && locationZip) {
+      return `${locationCity}, ${locationState} ${locationZip}`;
+    }
+    return locationParts.join(" ");
+  }
+
+  return normalizedCode ?? "Unassigned";
+}
+
 export interface BlessNeighborhoodBreakdownItem {
   neighborhood: string;
+  neighborhoodLabel: string;
   city: string | null;
   state: string | null;
   zip: string | null;
@@ -267,6 +309,12 @@ export function aggregateBlessNeighborhoods(
     if (!agg) {
       agg = {
         neighborhood: label,
+        neighborhoodLabel: getNeighborhoodLabel(
+          label,
+          row.city,
+          row.state,
+          row.zip,
+        ),
         city: row.city?.trim() || null,
         state: row.state?.trim() || null,
         zip: row.zip?.trim() || null,
@@ -285,6 +333,14 @@ export function aggregateBlessNeighborhoods(
       if (!agg.city && row.city?.trim()) agg.city = row.city.trim();
       if (!agg.state && row.state?.trim()) agg.state = row.state.trim();
       if (!agg.zip && row.zip?.trim()) agg.zip = row.zip.trim();
+      if (agg.neighborhoodLabel === "Unassigned") {
+        agg.neighborhoodLabel = getNeighborhoodLabel(
+          agg.neighborhood,
+          agg.city,
+          agg.state,
+          agg.zip,
+        );
+      }
     }
 
     agg.lightCount++;

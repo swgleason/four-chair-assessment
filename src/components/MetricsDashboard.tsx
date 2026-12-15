@@ -261,6 +261,7 @@ export function buildMetricsJsonExport(
               },
       },
       multiYearSeries: snapshot.multiYearSeries,
+      blessNeighborhoods: snapshot.blessNeighborhoods,
     };
 }
 
@@ -1098,7 +1099,12 @@ export function MetricsDashboard({
                   <tbody>
                     {snapshot.blessNeighborhoods.map((row) => (
                       <tr key={row.neighborhood}>
-                        <td>{row.neighborhood}</td>
+                        <td>
+                          <strong>{row.neighborhoodLabel}</strong>
+                          <span className="metrics-neighborhood-code">
+                            {row.neighborhood}
+                          </span>
+                        </td>
                         <td>
                           {[row.city, row.state, row.zip]
                             .filter(Boolean)
