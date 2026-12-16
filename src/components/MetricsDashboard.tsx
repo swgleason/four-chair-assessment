@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  buildBlessInteractionExportRows,
   fetchDashboardMetrics,
+  type BlessInteractionExportRow,
   type DashboardMetricsSnapshot,
 } from "../lib/metricsAggregationService";
 import {
@@ -265,6 +267,47 @@ export function buildMetricsJsonExport(
     };
 }
 
+export function buildBlessInteractionsCsv(
+  rows: readonly BlessInteractionExportRow[],
+): string {
+  const headers = [
+    "Rank",
+    "Name",
+    "Email",
+    "Calendar Year",
+    "Total BLESS Interactions (Excl. Prayer)",
+    "Listen Events",
+    "Eat Events",
+    "Share (Serve) Events",
+    "Story Events",
+    "Began with Prayer (Excluded)",
+    "Last Activity",
+  ];
+  const escapeField = (value: string | number) => {
+    const field = String(value);
+    return /[",\r\n]/.test(field)
+      ? `"${field.replace(/"/g, '""')}"`
+      : field;
+  };
+  const records = rows.map((row, index) => [
+    index + 1,
+    row.name,
+    row.email,
+    row.calendarYear,
+    row.totalBlessInteractions,
+    row.listenEvents,
+    row.eatEvents,
+    row.shareEvents,
+    row.storyEvents,
+    row.totalPrayers,
+    row.lastActivity,
+  ]);
+
+  return [headers, ...records]
+    .map((record) => record.map(escapeField).join(","))
+    .join("\r\n") + "\r\n";
+}
+
 interface YearlyBarChartProps {
   title: string;
   byYear: Record<number, number>;
@@ -458,6 +501,14 @@ export function MetricsDashboard({
     snapshot?.majorMetric1Conversions.activeAttendanceUpload ?? null;
   const availableBlessSnapshots =
     snapshot?.majorMetric2Service.availableBlessSnapshots ?? [];
+  const blessInteractionRows = useMemo(
+    () =>
+      buildBlessInteractionExportRows(
+        snapshot?.blessLightRows ?? [],
+        calendarYear,
+      ),
+    [snapshot?.blessLightRows, calendarYear],
+  );
 
   function handleExportJson() {
     if (!snapshot) return;
@@ -471,6 +522,19 @@ export function MetricsDashboard({
     link.download = `discipleship-metrics-${snapshot.calendarYear}.json`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  function handleDownloadBlessCsv() {
+    if (!snapshot || loading || blessInteractionRows.length === 0) return;
+    const blob = new Blob([buildBlessInteractionsCsv(blessInteractionRows)], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bless-interactions-${calendarYear}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   return (
@@ -523,6 +587,19 @@ export function MetricsDashboard({
             disabled={!snapshot}
           >
             Export JSON
+          </button>
+          <button
+            type="button"
+            className="button button-secondary admin-btn-sm no-print"
+            onClick={handleDownloadBlessCsv}
+            disabled={
+              !snapshot ||
+              loading ||
+              snapshot.calendarYear !== calendarYear ||
+              blessInteractionRows.length === 0
+            }
+          >
+            Download BLESS Interactions CSV
           </button>
         </div>
       </div>

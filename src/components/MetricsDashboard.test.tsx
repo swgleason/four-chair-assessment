@@ -1,9 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { DashboardMetricsSnapshot } from "../lib/metricsAggregationService";
-import type { BlessUploadSnapshot } from "../types/metricsDashboard";
+import type {
+  BlessLightSnapshotEntry,
+  BlessUploadSnapshot,
+} from "../types/metricsDashboard";
 import { AdminDashboard } from "./AdminDashboard";
 import {
+  buildBlessInteractionsCsv,
   buildMetricsJsonExport,
   MetricsDashboard,
 } from "./MetricsDashboard";
@@ -39,6 +43,37 @@ function makeBlessSnapshot(
       totalShareEvents: 9,
       totalStoryEvents: 5,
     },
+    ...overrides,
+  };
+}
+
+function makeBlessLightRow(
+  overrides: Partial<BlessLightSnapshotEntry> = {},
+): BlessLightSnapshotEntry {
+  return {
+    id: "bless-row-1",
+    snapshotId: "snap-2",
+    lightId: "L1",
+    activity: "active",
+    firstName: "Jane",
+    lastName: "Doe",
+    email: "jane@example.com",
+    emailNormalized: "jane@example.com",
+    homesAdopted: 0,
+    homesPrayedFor: 0,
+    totalPrayers: 2,
+    totalListenEvents: 1,
+    totalEatEvents: 2,
+    totalShareEvents: 3,
+    totalStoryEvents: 4,
+    believerHomes: 0,
+    lastActivityRaw: "2026-06-01",
+    lastActivityYear: 2026,
+    neighborhood: null,
+    city: null,
+    state: null,
+    zip: null,
+    createdAt: new Date("2026-06-01T00:00:00.000Z"),
     ...overrides,
   };
 }
@@ -151,6 +186,7 @@ function makeSnapshot(
         chair4: 15,
       },
     },
+    blessLightRows: [],
     blessNeighborhoods: [
       {
         neighborhood: "Oakwood",
@@ -257,6 +293,56 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain(
       'class="button button-primary admin-btn-sm">Print Report</button>',
     );
+    expect(markup).toContain(
+      'class="button button-secondary admin-btn-sm no-print" disabled="">Download BLESS Interactions CSV</button>',
+    );
+  });
+
+  it("places the non-print BLESS CSV button after existing exports and builds escaped CSV", () => {
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard
+        initialSnapshot={makeSnapshot({
+          blessLightRows: [makeBlessLightRow()],
+        })}
+      />,
+    );
+    const printIndex = markup.indexOf("Print Report");
+    const jsonIndex = markup.indexOf("Export JSON");
+    const csvIndex = markup.indexOf("Download BLESS Interactions CSV");
+    const csvButtonStart = markup.lastIndexOf("<button", csvIndex);
+    const csvButtonMarkup = markup.slice(
+      csvButtonStart,
+      markup.indexOf("</button>", csvIndex),
+    );
+
+    expect(printIndex).toBeLessThan(jsonIndex);
+    expect(jsonIndex).toBeLessThan(csvIndex);
+    expect(csvButtonMarkup).toContain(
+      'class="button button-secondary admin-btn-sm no-print"',
+    );
+    expect(csvButtonMarkup).not.toContain("disabled");
+
+    const csv = buildBlessInteractionsCsv([
+      {
+        name: 'Doe, "Jane"\nSecond line',
+        email: "jane,doe@example.com",
+        calendarYear: 2026,
+        totalBlessInteractions: 10,
+        listenEvents: 1,
+        eatEvents: 2,
+        shareEvents: 3,
+        storyEvents: 4,
+        totalPrayers: 2,
+        lastActivity: "2026-06-01",
+      },
+    ]);
+
+    expect(csv).toContain(
+      '"Doe, ""Jane""\nSecond line","jane,doe@example.com"',
+    );
+    expect(csv).toContain("Share (Serve) Events");
+    expect(csv).toContain("Began with Prayer (Excluded)");
+    expect(csv.endsWith("\r\n")).toBe(true);
   });
 
   it("renders report metadata and plain-language explanations", () => {

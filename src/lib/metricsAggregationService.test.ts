@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { calculateChairScore } from "./scoring";
 import {
   aggregateBlessNeighborhoods,
+  buildBlessInteractionExportRows,
   aggregateChairMetrics,
   buildBlessDeltaComparisons,
   computePeerToPeerCareFromRows,
@@ -293,6 +294,199 @@ describe("aggregateBlessNeighborhoods & computePeerToPeerCareFromRows", () => {
     });
   });
 
+  it("builds non-prayer BLESS interaction totals and sorts greatest to least", () => {
+    const rows = buildBlessInteractionExportRows(
+      [
+        makeBlessEntry({
+          id: "low",
+          firstName: "Lowest",
+          email: "lowest@example.com",
+          emailNormalized: "lowest@example.com",
+          totalListenEvents: 1,
+          totalEatEvents: 1,
+          totalShareEvents: 1,
+          totalStoryEvents: 1,
+          totalPrayers: 900,
+        }),
+        makeBlessEntry({
+          id: "high",
+          firstName: "Greatest",
+          email: "greatest@example.com",
+          emailNormalized: "greatest@example.com",
+          totalListenEvents: 4,
+          totalEatEvents: 3,
+          totalShareEvents: 2,
+          totalStoryEvents: 1,
+          totalPrayers: 0,
+        }),
+        makeBlessEntry({
+          id: "middle",
+          firstName: "Middle",
+          email: "middle@example.com",
+          emailNormalized: "middle@example.com",
+          totalListenEvents: 2,
+          totalEatEvents: 2,
+          totalShareEvents: 2,
+          totalStoryEvents: 2,
+          totalPrayers: 500,
+        }),
+      ],
+      2026,
+    );
+
+    expect(rows.map((row) => row.name)).toEqual([
+      "Greatest Gleason",
+      "Middle Gleason",
+      "Lowest Gleason",
+    ]);
+    expect(rows.map((row) => row.totalBlessInteractions)).toEqual([10, 8, 4]);
+    expect(rows[0]).toMatchObject({
+      listenEvents: 4,
+      eatEvents: 3,
+      shareEvents: 2,
+      storyEvents: 1,
+      totalPrayers: 0,
+      totalBlessInteractions: 10,
+    });
+    expect(rows[2].totalPrayers).toBe(900);
+    expect(rows[2].totalBlessInteractions).toBe(4);
+  });
+
+  it("filters BLESS interactions to valid last-activity dates in the selected year", () => {
+    const rows = buildBlessInteractionExportRows(
+      [
+        makeBlessEntry({ id: "included", lastActivityRaw: "2026-05-01" }),
+        makeBlessEntry({
+          id: "other-year",
+          lastActivityRaw: "2025-05-01",
+          lastActivityYear: 2025,
+        }),
+        makeBlessEntry({
+          id: "missing-year",
+          lastActivityRaw: "2026-05-02",
+          lastActivityYear: null,
+        }),
+        makeBlessEntry({
+          id: "missing-date",
+          lastActivityRaw: null,
+          lastActivityYear: 2026,
+        }),
+        makeBlessEntry({
+          id: "invalid-date",
+          lastActivityRaw: "not-a-date",
+          lastActivityYear: 2026,
+        }),
+        makeBlessEntry({
+          id: "inconsistent-year",
+          lastActivityRaw: "2025-05-01",
+          lastActivityYear: 2026,
+        }),
+      ],
+      2026,
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].lastActivity).toBe("2026-05-01");
+  });
+
+  it("merges transitive normalized email groups, sums counts, and keeps no-email rows separate", () => {
+    const rows = buildBlessInteractionExportRows(
+      [
+        makeBlessEntry({
+          id: "linked-1",
+          firstName: " ",
+          lastName: null,
+          email: " B@Example.com ; A@Example.com ",
+          emailNormalized: "b@example.com",
+          totalListenEvents: 1,
+          totalEatEvents: 2,
+          totalShareEvents: 3,
+          totalStoryEvents: 4,
+          totalPrayers: 5,
+        }),
+        makeBlessEntry({
+          id: "linked-2",
+          firstName: " First ",
+          lastName: " Name ",
+          email: "C@example.com; B@example.com",
+          emailNormalized: "c@example.com",
+          totalListenEvents: 2,
+          totalEatEvents: 1,
+          totalShareEvents: 0,
+          totalStoryEvents: 3,
+          totalPrayers: 7,
+        }),
+        makeBlessEntry({
+          id: "linked-3",
+          firstName: "Later",
+          lastName: "Person",
+          email: "c@example.com; D@example.com",
+          emailNormalized: "c@example.com",
+          totalListenEvents: 0,
+          totalEatEvents: 1,
+          totalShareEvents: 1,
+          totalStoryEvents: 0,
+          totalPrayers: 9,
+        }),
+        makeBlessEntry({
+          id: "no-email-1",
+          firstName: null,
+          lastName: null,
+          email: null,
+          emailNormalized: null,
+          totalListenEvents: 2,
+          totalEatEvents: 0,
+          totalShareEvents: 0,
+          totalStoryEvents: 0,
+        }),
+        makeBlessEntry({
+          id: "no-email-2",
+          firstName: null,
+          lastName: null,
+          email: null,
+          emailNormalized: null,
+          totalListenEvents: 3,
+          totalEatEvents: 0,
+          totalShareEvents: 0,
+          totalStoryEvents: 0,
+        }),
+        makeBlessEntry({
+          id: "email-fallback",
+          firstName: null,
+          lastName: null,
+          email: " Fallback@Example.com ",
+          emailNormalized: "fallback@example.com",
+          totalListenEvents: 1,
+          totalEatEvents: 0,
+          totalShareEvents: 0,
+          totalStoryEvents: 0,
+        }),
+      ],
+      2026,
+    );
+
+    expect(rows).toHaveLength(4);
+    const merged = rows.find((row) => row.email.includes("a@example.com"));
+    expect(merged).toMatchObject({
+      name: "First Name",
+      email:
+        "a@example.com; b@example.com; c@example.com; d@example.com",
+      listenEvents: 3,
+      eatEvents: 4,
+      shareEvents: 4,
+      storyEvents: 7,
+      totalBlessInteractions: 18,
+      totalPrayers: 21,
+    });
+    expect(rows.filter((row) => row.email === "")).toHaveLength(2);
+    expect(
+      rows.find((row) => row.email === "fallback@example.com")?.name,
+    ).toBe("fallback@example.com");
+    expect(rows.filter((row) => row.email === "").map((row) => row.name)).toEqual(
+      ["Anonymous", "Anonymous"],
+    );
+  });
+
   it("computes Option A Peer-to-Peer Care with overlapping email deduplication", () => {
     const rows = [
       makeBlessEntry({
@@ -538,6 +732,8 @@ describe("fetchDashboardMetrics", () => {
     expect(snapshot.chairBreakdown.chair4).toBe(1);
     expect(snapshot.chairMovement.transitions).toEqual({ "3->4": 1 });
     expect(snapshot.blessNeighborhoods[0].neighborhood).toBe("Oakwood");
+    expect(snapshot.blessLightRows).toHaveLength(1);
+    expect(snapshot.blessLightRows[0].lastActivityYear).toBe(2026);
     expect(snapshot.multiYearSeries.percentages).toEqual([
       {
         year: 2024,

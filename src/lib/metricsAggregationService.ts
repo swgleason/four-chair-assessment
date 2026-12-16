@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "./supabaseClient";
 import {
   deduplicateRecordsByEmail,
   getBlessDeltaDirection,
+  parseLastActivityYear,
   splitAndNormalizeEmails,
   type DeltaDirection,
 } from "./metricsCsvParser";
@@ -451,8 +452,100 @@ export interface DashboardMetricsSnapshot {
   };
   chairBreakdown: ChairBreakdownCounts;
   chairMovement: ChairMovementSummary;
+  blessLightRows: BlessLightSnapshotEntry[];
   blessNeighborhoods: BlessNeighborhoodBreakdownItem[];
   multiYearSeries: MultiYearMetricsSeries;
+}
+
+export interface BlessInteractionExportRow {
+  name: string;
+  email: string;
+  calendarYear: number;
+  totalBlessInteractions: number;
+  listenEvents: number;
+  eatEvents: number;
+  shareEvents: number;
+  storyEvents: number;
+  totalPrayers: number;
+  lastActivity: string;
+}
+
+function getBlessRowEmails(row: BlessLightSnapshotEntry): string[] {
+  return Array.from(
+    new Set([
+      ...splitAndNormalizeEmails(row.emailNormalized),
+      ...splitAndNormalizeEmails(row.email),
+    ]),
+  );
+}
+
+function getBlessDisplayName(row: BlessLightSnapshotEntry): string {
+  return [row.firstName, row.lastName]
+    .map((part) => part?.trim() ?? "")
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function buildBlessInteractionExportRows(
+  rows: readonly BlessLightSnapshotEntry[],
+  calendarYear: number,
+): BlessInteractionExportRow[] {
+  const yearRows = rows.filter(
+    (row) =>
+      row.lastActivityYear === calendarYear &&
+      parseLastActivityYear(row.lastActivityRaw) === calendarYear,
+  );
+  const groups = deduplicateRecordsByEmail(yearRows, getBlessRowEmails);
+
+  return groups
+    .map((group) => {
+      const listenEvents = group.items.reduce(
+        (total, row) => total + row.totalListenEvents,
+        0,
+      );
+      const eatEvents = group.items.reduce(
+        (total, row) => total + row.totalEatEvents,
+        0,
+      );
+      const shareEvents = group.items.reduce(
+        (total, row) => total + row.totalShareEvents,
+        0,
+      );
+      const storyEvents = group.items.reduce(
+        (total, row) => total + row.totalStoryEvents,
+        0,
+      );
+      const totalPrayers = group.items.reduce(
+        (total, row) => total + row.totalPrayers,
+        0,
+      );
+      const name =
+        group.items.map(getBlessDisplayName).find((value) => value.length > 0) ??
+        group.emails[0] ??
+        "Anonymous";
+
+      return {
+        name,
+        email: group.emails.join("; "),
+        calendarYear,
+        totalBlessInteractions:
+          listenEvents + eatEvents + shareEvents + storyEvents,
+        listenEvents,
+        eatEvents,
+        shareEvents,
+        storyEvents,
+        totalPrayers,
+        lastActivity:
+          group.items.find((row) => row.lastActivityRaw?.trim())
+            ?.lastActivityRaw?.trim() ?? "",
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.totalBlessInteractions - a.totalBlessInteractions ||
+        a.name.localeCompare(b.name) ||
+        a.email.localeCompare(b.email),
+    );
 }
 
 function readSummaryNumber(
@@ -804,6 +897,7 @@ export async function fetchDashboardMetrics(
     },
     chairBreakdown: chairAggregation.chairBreakdown,
     chairMovement: chairAggregation.chairMovement,
+    blessLightRows: blessRows,
     blessNeighborhoods: aggregateBlessNeighborhoods(blessRows),
     multiYearSeries: {
       percentages,
