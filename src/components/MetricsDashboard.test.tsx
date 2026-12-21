@@ -365,6 +365,30 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain("BLESS Neighborhoods");
   });
 
+  it("renders the combined BLESS net-new Total Actions card and its export note", () => {
+    const snapshot = makeSnapshot();
+    const blessSnapshot = snapshot.majorMetric2Service.latestBlessSnapshot;
+    if (blessSnapshot) {
+      blessSnapshot.deltasFromPrevious = {
+        totalPrayers: 5,
+        totalListenEvents: 2,
+        totalEatEvents: 1,
+        totalShareEvents: 1,
+        totalStoryEvents: 1,
+      };
+    }
+
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={snapshot} />,
+    );
+
+    expect(markup).toContain("metrics-total-actions-card");
+    expect(markup).toContain("Total Actions");
+    expect(markup).toContain(">10</strong>");
+    expect(markup).toContain("Begin with Prayer (Total Prayers)");
+    expect(markup).toContain("CSV outreach export excludes prayer");
+  });
+
   it("renders multi-year percentage and reproduction charts with missing-year markers", () => {
     const markup = renderToStaticMarkup(
       <MetricsDashboard initialSnapshot={makeSnapshot()} />,

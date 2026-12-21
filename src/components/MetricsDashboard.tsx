@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   buildBlessInteractionExportRows,
+  calculateTotalNetNewActions,
   fetchDashboardMetrics,
   type BlessInteractionExportRow,
   type DashboardMetricsSnapshot,
@@ -1049,6 +1050,10 @@ export function MetricsDashboard({
                 BLESS Delta Arrows compare the active snapshot&apos;s net-new
                 change with the immediately preceding upload.
               </p>
+              <p className="metrics-definition">
+                Includes Begin with Prayer (Total Prayers), Listen, Eat,
+                Share/Serve, and Story. The CSV outreach export excludes prayer.
+              </p>
             </div>
             {snapshot.majorMetric2Service.blessDeltaComparisons.length === 0 ? (
               <p className="metrics-empty-note">
@@ -1057,6 +1062,16 @@ export function MetricsDashboard({
               </p>
             ) : (
               <div className="metrics-deltas-grid">
+                {activeBlessSnapshot && (
+                  <div className="metrics-delta-card metrics-total-actions-card">
+                    <span className="metrics-delta-label">Total Actions</span>
+                    <strong>
+                      {calculateTotalNetNewActions(
+                        activeBlessSnapshot.deltasFromPrevious,
+                      ).toLocaleString()}
+                    </strong>
+                  </div>
+                )}
                 {snapshot.majorMetric2Service.blessDeltaComparisons.map((item) => (
                   <div className="metrics-delta-card" key={item.metric}>
                     <span className="metrics-delta-label">

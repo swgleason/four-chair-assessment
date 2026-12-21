@@ -73,7 +73,7 @@ export function AdminDashboard({
   initialSelectedChair = 1,
   initialPreviewing = false,
   initialIsAdmin,
-  initialView = "links",
+  initialView = "metrics",
   initialSearchQuery = "",
   initialChairFilter = "all",
 }: AdminDashboardProps) {
@@ -750,6 +750,13 @@ export function AdminDashboard({
       >
         <button
           type="button"
+          className={`admin-nav-button ${adminView === "metrics" ? "is-active" : ""}`}
+          onClick={() => setAdminView("metrics")}
+        >
+          Disciple-Making Metrics
+        </button>
+        <button
+          type="button"
           className={`admin-nav-button ${adminView === "links" ? "is-active" : ""}`}
           onClick={() => setAdminView("links")}
         >
@@ -761,13 +768,6 @@ export function AdminDashboard({
           onClick={() => setAdminView("participants")}
         >
           Participant Roster
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-button ${adminView === "metrics" ? "is-active" : ""}`}
-          onClick={() => setAdminView("metrics")}
-        >
-          Disciple-Making Metrics
         </button>
       </nav>
 

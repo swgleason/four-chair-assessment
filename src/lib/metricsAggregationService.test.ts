@@ -5,6 +5,7 @@ import {
   buildBlessInteractionExportRows,
   aggregateChairMetrics,
   buildBlessDeltaComparisons,
+  calculateTotalNetNewActions,
   computePeerToPeerCareFromRows,
   DISCIPLING_NEW_BELIEVERS_EXCLUSION,
   fetchDashboardMetrics,
@@ -549,6 +550,17 @@ describe("aggregateBlessNeighborhoods & computePeerToPeerCareFromRows", () => {
     const share = comparisons.find((c) => c.metric === "totalShareEvents");
     expect(prayers?.direction).toBe("up");
     expect(share?.direction).toBe("down");
+  });
+
+  it("calculates net-new actions while treating missing and negative deltas as zero", () => {
+    expect(
+      calculateTotalNetNewActions({
+        totalPrayers: 5,
+        totalListenEvents: 2,
+        totalEatEvents: -1,
+        totalShareEvents: 1,
+      }),
+    ).toBe(8);
   });
 });
 

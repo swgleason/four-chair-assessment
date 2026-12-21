@@ -104,12 +104,32 @@ describe("AdminDashboard", () => {
     expect(markup).not.toContain("Chair Links Manager");
   });
 
+  it("defaults to metrics and places metrics first in admin navigation", () => {
+    const markup = renderToStaticMarkup(
+      <AdminDashboard
+        onExitAdmin={vi.fn()}
+        initialSession={mockUserSession}
+        initialIsAdmin={true}
+      />,
+    );
+
+    const metricsIndex = markup.indexOf("Disciple-Making Metrics");
+    const linksIndex = markup.indexOf("Chair Links Manager");
+    const participantsIndex = markup.indexOf("Participant Roster");
+
+    expect(metricsIndex).toBeGreaterThanOrEqual(0);
+    expect(metricsIndex).toBeLessThan(linksIndex);
+    expect(metricsIndex).toBeLessThan(participantsIndex);
+    expect(markup).toContain("admin-nav-button is-active");
+  });
+
   it("renders authenticated admin dashboard with user email, chair tabs, and filtered items for Chair 1", () => {
     const markup = renderToStaticMarkup(
       <AdminDashboard
         onExitAdmin={vi.fn()}
         initialSession={mockUserSession}
         initialIsAdmin={true}
+        initialView="links"
         initialLinks={sampleLinks}
         initialContacts={sampleContacts}
         initialSelectedChair={1}
@@ -158,6 +178,7 @@ describe("AdminDashboard", () => {
         onExitAdmin={vi.fn()}
         initialSession={mockUserSession}
         initialIsAdmin={true}
+        initialView="links"
         initialLinks={sampleLinks}
         initialContacts={sampleContacts}
         initialSelectedChair={2}
@@ -187,6 +208,7 @@ describe("AdminDashboard", () => {
         onExitAdmin={vi.fn()}
         initialSession={mockUserSession}
         initialIsAdmin={true}
+        initialView="links"
         initialLinks={sampleLinks}
         initialContacts={sampleContacts}
         initialSelectedChair={3}
@@ -202,6 +224,7 @@ describe("AdminDashboard", () => {
         onExitAdmin={vi.fn()}
         initialSession={mockUserSession}
         initialIsAdmin={true}
+        initialView="links"
         initialLinks={sampleLinks}
         initialContacts={[
           {
@@ -229,6 +252,7 @@ describe("AdminDashboard", () => {
         onExitAdmin={vi.fn()}
         initialSession={mockUserSession}
         initialIsAdmin={true}
+        initialView="links"
         initialLinks={sampleLinks}
         initialSelectedChair={1}
         initialPreviewing={true}

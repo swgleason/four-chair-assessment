@@ -371,6 +371,25 @@ export interface BlessDeltaComparison {
   direction: DeltaDirection;
 }
 
+export function calculateTotalNetNewActions(
+  deltas: BlessMetricTotals | Partial<BlessMetricTotals>,
+): number {
+  const actionMetrics = [
+    "totalPrayers",
+    "totalListenEvents",
+    "totalEatEvents",
+    "totalShareEvents",
+    "totalStoryEvents",
+  ] as const;
+
+  return actionMetrics.reduce((total, metric) => {
+    const value = deltas[metric];
+    return total + (typeof value === "number" && Number.isFinite(value)
+      ? Math.max(0, value)
+      : 0);
+  }, 0);
+}
+
 const BLESS_DELTA_METRICS: readonly (keyof BlessMetricTotals)[] = [
   "totalRows",
   "totalPrayers",
