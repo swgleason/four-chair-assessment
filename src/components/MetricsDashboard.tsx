@@ -616,7 +616,7 @@ export function MetricsDashboard({
 
   // CSV Upload form state
   const [uploadType, setUploadType] =
-    useState<MetricsCsvUploadType>("attendance");
+    useState<MetricsCsvUploadType>("bless_lights");
   const [uploadYear, setUploadYear] = useState<number>(
     initialSnapshot?.calendarYear ?? initialYear,
   );

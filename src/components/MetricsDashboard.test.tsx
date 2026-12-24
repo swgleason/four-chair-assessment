@@ -286,6 +286,9 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain('value="attendance"');
     expect(markup).toContain('value="service_team"');
     expect(markup).toContain('value="bless_lights"');
+    expect(markup).toMatch(
+      /<option value="bless_lights" selected="">BLESS Lights \(lights_\*\.csv\)<\/option>/,
+    );
     expect(markup).toContain("Upload &amp; Process CSV");
     expect(markup).toContain('class="metrics-year-controls no-print"');
     expect(markup).toContain('class="metrics-upload-panel no-print"');
