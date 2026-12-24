@@ -2221,7 +2221,8 @@ h3 {
 
 @media print {
   @page {
-    margin: 0.5in;
+    size: letter landscape;
+    margin: 0.35in;
   }
 
   :root {
@@ -2273,7 +2274,6 @@ h3 {
   .metrics-delta-card,
   .metrics-chair-pill,
   .metrics-transition-item,
-  .metrics-neighborhood-table,
   .metrics-multi-year-svg,
   .metrics-bar-chart,
   .metrics-stat,
@@ -2297,15 +2297,42 @@ h3 {
   }
 
   .metrics-neighborhood-table {
-    font-size: 8pt;
+    width: 100% !important;
+    border-collapse: collapse;
+    table-layout: auto;
+    font-size: 9px;
+  }
+
+  .metrics-neighborhood-table th,
+  .metrics-neighborhood-table td {
+    padding: 2px 3px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .metrics-neighborhood-table th {
     font-weight: 700;
   }
 
+  .metrics-neighborhood-table th,
+  .metrics-neighborhood-table td:first-child,
+  .metrics-neighborhood-table td:nth-child(2),
+  .metrics-neighborhood-code {
+    overflow-wrap: anywhere;
+  }
+
+  .metrics-neighborhood-table thead {
+    display: table-header-group;
+  }
+
+  .metrics-neighborhood-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   .metrics-table-scroll {
-    overflow: visible;
+    overflow: visible !important;
+    max-width: 100% !important;
   }
 
   .metrics-definition,

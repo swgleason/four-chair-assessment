@@ -497,6 +497,33 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain("410");
   });
 
+  it("renders every BLESS neighborhood breakdown column without responsive hiding", () => {
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={makeSnapshot()} />,
+    );
+    const tableStart = markup.indexOf('<table class="metrics-neighborhood-table">');
+    const tableEnd = markup.indexOf("</table>", tableStart);
+    const tableMarkup = markup.slice(tableStart, tableEnd);
+
+    expect(tableStart).toBeGreaterThan(-1);
+    for (const heading of [
+      "Neighborhood",
+      "City / Zip",
+      "Lights",
+      "Homes Adopted",
+      "Homes Prayed for",
+      "Believer homes",
+      "Total Prayers",
+      "Total Listen events",
+      "Total Eat events",
+      "Total Share events",
+      "Total Story events",
+    ]) {
+      expect(tableMarkup).toContain(`<th>${heading}</th>`);
+    }
+    expect(tableMarkup).not.toMatch(/\b(?:hidden|d-none)\b/i);
+  });
+
   it("integrates into AdminDashboard as the Disciple-Making Metrics tab", () => {
     const markup = renderToStaticMarkup(
       <AdminDashboard
