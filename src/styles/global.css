@@ -1759,6 +1759,7 @@ h3 {
 }
 
 .metrics-chart-scroll {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1801,6 +1802,43 @@ h3 {
   stroke-width: 2;
   stroke-dasharray: 3 2;
   vector-effect: non-scaling-stroke;
+}
+
+.metrics-chart-hit-target {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+
+.metrics-chart-scroll [tabindex="0"] {
+  outline: none;
+  cursor: pointer;
+}
+
+.metrics-chart-scroll [tabindex="0"]:focus .metrics-chart-point,
+.metrics-chart-scroll [tabindex="0"]:focus .metrics-chart-missing {
+  stroke-width: 4;
+}
+
+.metrics-chart-tooltip {
+  position: absolute;
+  z-index: 20;
+  width: min(17.5rem, calc(100% - 1.5rem));
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgb(44 55 49 / 35%);
+  border-radius: 0.45rem;
+  background: #fff;
+  box-shadow: 0 0.35rem 1rem rgb(0 0 0 / 18%);
+  color: #242824;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.metrics-chart-tooltip strong {
+  color: #1f2d27;
 }
 
 .metrics-chart-data-status {

@@ -85,16 +85,52 @@ interface MultiYearChartProps<T> {
     scaleMax?: number;
 }
 
-function MultiYearChart<T extends { year: number }>({
+export const METRIC_TOOLTIP_EXPLANATIONS: Record<string, string> = {
+  conversionGrowthRate:
+    "Share of active attendance with both Holy Ghost infilling and Baptism dates in that year.",
+  servicePercentage:
+    "Share of active attendance serving on ministry teams for that year.",
+  peerToPeerCarePercentage:
+    "Share of active attendance with at least one BLESS Share/Serve event (Total Share events > 0) in that year (email-deduplicated).",
+  reproducerPercentage:
+    "Share of active attendance marked as reproducing (Metrics :: Reproducer) in that year.",
+  peopleDisciplingNewBelievers:
+    "Count of Chair 4 participants (excluding 2 Tim 2:2 focus response) for that year.",
+  spiritualGrandparents:
+    "Count of Chair 4 participants with score > 14 (excluding spiritual grandchildren focus response) for that year.",
+};
+
+interface ChartTooltipState {
+  metric: string;
+  year: number;
+  value: string;
+  explanation: string;
+  xPercent: number;
+  yPercent: number;
+  alignRight: boolean;
+  alignLeft: boolean;
+}
+
+export function buildChartTooltipValue(
+  item: MultiYearChartSeries<any>,
+  value: number | null,
+): string {
+  return value === null || !Number.isFinite(value)
+    ? "No data uploaded for this year"
+    : item.formatValue(value);
+}
+
+export function MultiYearChart<T extends { year: number }>({
     title,
     description,
     points,
     series,
     scaleMax = 100,
 }: MultiYearChartProps<T>) {
+    const [tooltip, setTooltip] = useState<ChartTooltipState | null>(null);
     const width = 720;
     const height = 240;
-    const plotLeft = 48;
+    const plotLeft = 72;
     const plotRight = 16;
     const plotTop = 18;
     const plotBottom = 42;
@@ -108,6 +144,34 @@ function MultiYearChart<T extends { year: number }>({
       plotTop +
       plotHeight -
       (Math.max(0, Math.min(scaleMax, value)) / scaleMax) * plotHeight;
+    const ticks = [0, 1, 2, 3, 4].map((index) => (scaleMax * index) / 4);
+    const formatTick = (tick: number) =>
+      Number.isInteger(tick) ? String(tick) : tick.toFixed(1);
+    const showTooltip = (
+      item: MultiYearChartSeries<T>,
+      point: T,
+      _chartValue: number,
+      missing: boolean,
+      x: number,
+      y: number,
+      metricOverride?: string,
+      explanationOverride?: string,
+    ) => {
+      const xPercent = (x / width) * 100;
+      setTooltip({
+        metric: metricOverride ?? item.label,
+        year: point.year,
+        value: missing
+          ? "No data uploaded for this year"
+          : item.formatValue(point[item.key] as number),
+        explanation: explanationOverride ??
+          METRIC_TOOLTIP_EXPLANATIONS[String(item.key)] ?? "",
+        xPercent,
+        yPercent: (y / height) * 100,
+        alignRight: xPercent > 82,
+        alignLeft: xPercent < 18,
+      });
+    };
 
     return (
       <section className="metrics-multi-year-card" aria-label={title}>
@@ -131,13 +195,13 @@ function MultiYearChart<T extends { year: number }>({
             aria-label={title}
             preserveAspectRatio="xMidYMid meet"
           >
-            {[0, 25, 50, 75, 100].map((tick) => {
+            {ticks.map((tick) => {
               const y = yForValue(tick);
               return (
                 <g key={tick} className="metrics-chart-grid">
                   <line x1={plotLeft} y1={y} x2={width - plotRight} y2={y} />
-                  <text x={plotLeft - 8} y={y + 4} textAnchor="end">
-                    {tick}
+                  <text x={plotLeft - 14} y={y + 4} textAnchor="end">
+                    {formatTick(tick)}
                   </text>
                 </g>
               );
@@ -184,32 +248,210 @@ function MultiYearChart<T extends { year: number }>({
                   {points.map((point, index) => {
                     const value = point[item.key] as number | null;
                     const missing = value === null || !Number.isFinite(value);
-                    return missing ? (
-                      <circle
+                    if (!missing) {
+                      const chartValue = item.toChartValue?.(value) ?? value;
+                      const pointX = xForIndex(index);
+                      const pointY = yForValue(chartValue);
+                      return (
+                        <g
+                          key={point.year}
+                          tabIndex={0}
+                          role="img"
+                          aria-label={`${item.label} — ${point.year}: ${item.formatValue(value)}`}
+                          onMouseEnter={() =>
+                            showTooltip(item, point, chartValue, false, pointX, pointY)
+                          }
+                          onMouseLeave={(event) => {
+                            if (document.activeElement !== event.currentTarget) {
+                              setTooltip(null);
+                            }
+                          }}
+                          onFocus={() =>
+                            showTooltip(item, point, chartValue, false, pointX, pointY)
+                          }
+                          onBlur={() => setTooltip(null)}
+                        >
+                          <circle
+                            className="metrics-chart-hit-target"
+                            cx={pointX}
+                            cy={pointY}
+                            r={12}
+                            fill="transparent"
+                          />
+                          <circle
+                            className={`metrics-chart-point ${item.className}`}
+                            cx={pointX}
+                            cy={pointY}
+                            r={5}
+                            data-year={point.year}
+                            data-value={item.formatValue(value)}
+                          />
+                        </g>
+                      );
+                    }
+
+                    const missingSeriesIndexes = series
+                      .map((seriesItem, candidateIndex) => {
+                        const candidateValue = point[seriesItem.key] as number | null;
+                        return candidateValue === null || !Number.isFinite(candidateValue)
+                          ? candidateIndex
+                          : -1;
+                      })
+                      .filter((candidateIndex) => candidateIndex >= 0);
+                    const allSeriesMissing =
+                      missingSeriesIndexes.length === series.length;
+
+                    if (allSeriesMissing) {
+                      if (seriesIndex !== 0) return null;
+                      const label = `${point.year}: missing data for ${series
+                        .map((seriesItem) => seriesItem.label)
+                        .join(" and ")}`;
+                      return (
+                        <g
+                          key={point.year}
+                          role="img"
+                          tabIndex={0}
+                          aria-label={label}
+                          data-year={point.year}
+                          data-missing="true"
+                          data-missing-kind="all-series"
+                          onMouseEnter={() =>
+                            showTooltip(
+                              item,
+                              point,
+                              0,
+                              true,
+                              xForIndex(index),
+                              yForValue(0) - 16,
+                              `${series.map((seriesItem) => seriesItem.label).join(" & ")}`,
+                              series
+                                .map((seriesItem) =>
+                                  METRIC_TOOLTIP_EXPLANATIONS[String(seriesItem.key)],
+                                )
+                                .filter(Boolean)
+                                .join(" "),
+                            )
+                          }
+                          onMouseLeave={(event) => {
+                            if (document.activeElement !== event.currentTarget) setTooltip(null);
+                          }}
+                          onFocus={() =>
+                            showTooltip(
+                              item,
+                              point,
+                              0,
+                              true,
+                              xForIndex(index),
+                              yForValue(0) - 16,
+                              `${series.map((seriesItem) => seriesItem.label).join(" & ")}`,
+                              series
+                                .map((seriesItem) =>
+                                  METRIC_TOOLTIP_EXPLANATIONS[String(seriesItem.key)],
+                                )
+                                .filter(Boolean)
+                                .join(" "),
+                            )
+                          }
+                          onBlur={() => setTooltip(null)}
+                        >
+                          <title>{label}</title>
+                          <circle
+                            className="metrics-chart-hit-target"
+                            cx={xForIndex(index)}
+                            cy={yForValue(0) - 16}
+                            r={12}
+                            fill="transparent"
+                          />
+                          <circle
+                            className="metrics-chart-missing"
+                            cx={xForIndex(index)}
+                            cy={yForValue(0) - 16}
+                            r={5}
+                          />
+                        </g>
+                      );
+                    }
+
+                    const missingPosition = missingSeriesIndexes.indexOf(seriesIndex);
+                    const missingCount = missingSeriesIndexes.length;
+                    const horizontalOffset =
+                      missingCount > 1
+                        ? (missingPosition - (missingCount - 1) / 2) * 10
+                        : 0;
+                    const label = `${point.year}: missing data for ${item.label}`;
+                    return (
+                      <g
                         key={point.year}
-                        className="metrics-chart-missing"
-                        cx={xForIndex(index)}
-                        cy={yForValue(0) - seriesIndex * 8}
-                        r={5}
+                        role="img"
+                        tabIndex={0}
+                        aria-label={label}
                         data-year={point.year}
                         data-missing="true"
-                      />
-                    ) : (
-                      <circle
-                        key={point.year}
-                        className={`metrics-chart-point ${item.className}`}
-                        cx={xForIndex(index)}
-                        cy={yForValue(item.toChartValue?.(value) ?? value)}
-                        r={5}
-                        data-year={point.year}
-                        data-value={item.formatValue(value)}
-                      />
+                        onMouseEnter={() =>
+                          showTooltip(
+                            item,
+                            point,
+                            0,
+                            true,
+                            xForIndex(index) + horizontalOffset,
+                            yForValue(0) - 16 - missingPosition * 8,
+                          )
+                        }
+                        onMouseLeave={(event) => {
+                          if (document.activeElement !== event.currentTarget) setTooltip(null);
+                        }}
+                        onFocus={() =>
+                          showTooltip(
+                            item,
+                            point,
+                            0,
+                            true,
+                            xForIndex(index) + horizontalOffset,
+                            yForValue(0) - 16 - missingPosition * 8,
+                          )
+                        }
+                        onBlur={() => setTooltip(null)}
+                      >
+                        <title>{label}</title>
+                        <circle
+                          className="metrics-chart-hit-target"
+                          cx={xForIndex(index) + horizontalOffset}
+                          cy={yForValue(0) - 16 - missingPosition * 8}
+                          r={12}
+                          fill="transparent"
+                        />
+                        <circle
+                          className="metrics-chart-missing"
+                          cx={xForIndex(index) + horizontalOffset}
+                          cy={yForValue(0) - 16 - missingPosition * 8}
+                          r={5}
+                        />
+                      </g>
                     );
                   })}
                 </g>
               );
             })}
           </svg>
+          {tooltip && (
+            <div
+              className="metrics-chart-tooltip no-print"
+              role="tooltip"
+              style={{
+                left: `${Math.max(18, Math.min(82, tooltip.xPercent))}%`,
+                top: `${tooltip.yPercent}%`,
+                transform: tooltip.alignRight
+                  ? "translate(-100%, calc(-100% - 12px))"
+                  : tooltip.alignLeft
+                    ? "translate(12px, calc(-100% - 12px))"
+                    : "translate(-50%, calc(-100% - 12px))",
+              }}
+            >
+              <strong>{tooltip.metric} — {tooltip.year}</strong>
+              <span>{tooltip.value}</span>
+              <span>{tooltip.explanation}</span>
+            </div>
+          )}
         </div>
         <div className="metrics-chart-data-status">
           {series.map((item) => {

@@ -408,6 +408,30 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain("all-time");
   });
 
+  it("renders a consolidated accessible missing marker without data labels for missing years", () => {
+    const snapshot = makeSnapshot({
+      multiYearSeries: {
+        ...makeSnapshot().multiYearSeries,
+        reproductionAndMultiplication: [
+          { year: 2022, peopleDisciplingNewBelievers: null, spiritualGrandparents: null },
+          { year: 2023, peopleDisciplingNewBelievers: null, spiritualGrandparents: null },
+          { year: 2024, peopleDisciplingNewBelievers: 5, spiritualGrandparents: 3 },
+          { year: 2025, peopleDisciplingNewBelievers: null, spiritualGrandparents: 4 },
+          { year: 2026, peopleDisciplingNewBelievers: 8, spiritualGrandparents: 4 },
+        ],
+      },
+    });
+    const markup = renderToStaticMarkup(
+      <MetricsDashboard initialSnapshot={snapshot} />,
+    );
+
+    expect(markup).toContain('data-year="2022" data-missing="true" data-missing-kind="all-series"');
+    expect(markup).toContain("2022: missing data for People Discipling New Believers and Spiritual Grandparents");
+    expect(markup).not.toContain('data-missing-kind="all-series" data-year');
+    expect(markup).not.toMatch(/data-year="2022"[^>]*data-value=/);
+
+  });
+
   it("includes multi-year series in the JSON export payload", () => {
     const snapshot = makeSnapshot();
     const payload = buildMetricsJsonExport(
