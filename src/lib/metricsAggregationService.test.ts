@@ -488,7 +488,7 @@ describe("aggregateBlessNeighborhoods & computePeerToPeerCareFromRows", () => {
     );
   });
 
-  it("computes Option A Peer-to-Peer Care with overlapping email deduplication", () => {
+  it("computes Peer-to-Peer Care with overlapping email deduplication", () => {
     const rows = [
       makeBlessEntry({
         email: "stan_gleason@hotmail.com;stan.gleason@gmail.com",

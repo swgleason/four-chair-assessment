@@ -273,7 +273,7 @@ describe("metricsDashboardService", () => {
     expect(db.annual_service_metrics).toHaveLength(1);
   });
 
-  it("ingests consecutive BLESS lights CSVs, chains deltas_from_previous & previous_deltas, and calculates Option A Peer-to-Peer Care", async () => {
+  it("ingests consecutive BLESS lights CSVs, chains deltas_from_previous & previous_deltas, and calculates Peer-to-Peer Care", async () => {
     // Seed 2026 attendance = 4 rows
     await ingestAttendanceCsv({
       csvText: "First name,Last name,Email\nA,1,a@x.com\nB,2,b@x.com\nC,3,c@x.com\nD,4,d@x.com\n",
@@ -282,7 +282,7 @@ describe("metricsDashboardService", () => {
     });
 
     const bless1 = [
-      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Share events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
+      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Serve events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
       "L1,active,Stan,Gleason,1,1,10,2,1,3,0,1,stan@example.com,2026-04-01,Oak,Oceanside,CA,92054",
     ].join("\n");
 
@@ -300,7 +300,7 @@ describe("metricsDashboardService", () => {
     db.bless_upload_snapshots[0].uploaded_at = "2026-04-01T00:00:00.000Z";
 
     const bless2 = [
-      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Share events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
+      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Serve events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
       "L1,active,Stan,Gleason,1,1,15,2,1,4,0,1,stan@example.com,2026-05-01,Oak,Oceanside,CA,92054",
       "L2,active,Bob,Lee,1,0,5,1,0,2,0,0,bob@example.com,2025-11-01,Oak,Oceanside,CA,92054",
     ].join("\n");
@@ -321,7 +321,7 @@ describe("metricsDashboardService", () => {
     db.bless_upload_snapshots[1].uploaded_at = "2026-05-01T00:00:00.000Z";
 
     const bless3 = [
-      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Share events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
+      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Serve events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
       "L1,active,Stan,Gleason,1,1,30,2,1,6,0,1,stan@example.com,2026-06-01,Oak,Oceanside,CA,92054",
       "L2,active,Bob,Lee,1,0,10,1,0,2,0,0,bob@example.com,2026-06-02,Oak,Oceanside,CA,92054",
     ].join("\n");

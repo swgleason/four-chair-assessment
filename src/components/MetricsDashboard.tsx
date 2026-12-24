@@ -30,7 +30,7 @@ const BLESS_METRIC_LABELS: Record<keyof BlessMetricTotals, string> = {
   totalPrayers: "Total Prayers",
   totalListenEvents: "Total Listen Events",
   totalEatEvents: "Total Eat Events",
-  totalShareEvents: "Total Share Events (Peer-to-Peer Care)",
+  totalShareEvents: "Total Serve Events (Peer-to-Peer Care)",
   totalStoryEvents: "Total Story Events",
   totalHomesAdopted: "Homes Adopted",
   totalHomesPrayedFor: "Homes Prayed For",
@@ -91,7 +91,7 @@ export const METRIC_TOOLTIP_EXPLANATIONS: Record<string, string> = {
   servicePercentage:
     "Share of active attendance serving on ministry teams for that year.",
   peerToPeerCarePercentage:
-    "Share of active attendance with at least one BLESS Share/Serve event (Total Share events > 0) in that year (email-deduplicated).",
+    "Share of active attendance with at least one BLESS Share/Serve event (Total Serve events > 0) in that year (email-deduplicated).",
   reproducerPercentage:
     "Share of active attendance marked as reproducing (Metrics :: Reproducer) in that year.",
   peopleDisciplingNewBelievers:
@@ -1135,7 +1135,7 @@ export function MetricsDashboard({
               <h3>Service</h3>
               <p className="metrics-definition">
                 Service compares the service-team roster with attendance,
-                while Option A Peer-to-Peer Care counts people with Share
+                while Peer-to-Peer Care counts people with Serve
                 activity in the selected year.
               </p>
               <div className="metrics-stat-row">
@@ -1161,7 +1161,7 @@ export function MetricsDashboard({
                     )}
                   </strong>
                   <span className="metrics-stat-meta">
-                    {snapshot.majorMetric2Service.peerToPeerCareCount} lights with Share events
+                    {snapshot.majorMetric2Service.peerToPeerCareCount} lights with Serve events
                   </span>
                 </div>
               </div>
@@ -1426,7 +1426,7 @@ export function MetricsDashboard({
                       <th>Total Prayers</th>
                       <th>Total Listen events</th>
                       <th>Total Eat events</th>
-                      <th>Total Share events</th>
+                      <th>Total Serve events</th>
                       <th>Total Story events</th>
                     </tr>
                   </thead>

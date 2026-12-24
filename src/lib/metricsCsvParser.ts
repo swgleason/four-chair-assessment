@@ -630,7 +630,7 @@ export function analyzeBlessLightsRows(
         getCsvCell(row, "Total Eat events", "Total Eat Events"),
       ),
       totalShareEvents: parseNonNegativeIntCell(
-        getCsvCell(row, "Total Share events", "Total Share Events"),
+        getCsvCell(row, "Total Serve events", "Total Serve Events"),
       ),
       totalStoryEvents: parseNonNegativeIntCell(
         getCsvCell(row, "Total Story events", "Total Story Events"),
@@ -673,7 +673,7 @@ export function analyzeBlessLightsRows(
   const allGroups = deduplicateRecordsByEmail(parsedRows, (r) => r.emails);
   const deduplicatedEmailCount = allGroups.filter((g) => g.isEmailBased).length;
 
-  // Option A Peer-to-Peer Care: Total Share events > 0 AND last_activity_year === calendarYear
+  // Peer-to-Peer Care: Total Serve events > 0 AND last_activity_year === calendarYear
   const peerCareRows = parsedRows.filter(
     (r) => r.totalShareEvents > 0 && r.lastActivityYear === calendarYear,
   );

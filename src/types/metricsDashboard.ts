@@ -123,7 +123,7 @@ export interface BlessMetricTotals {
   totalPrayers: number;
   totalListenEvents: number;
   totalEatEvents: number;
-  /** Mapped from CSV column "Total Share events" (peer-to-peer care / serving). */
+  /** Mapped from CSV column "Total Serve events" (peer-to-peer care / serving). */
   totalShareEvents: number;
   totalStoryEvents: number;
   totalHomesAdopted: number;

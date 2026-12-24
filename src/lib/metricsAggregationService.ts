@@ -756,7 +756,7 @@ export async function fetchDashboardMetrics(
       ? milestones.length
       : firstTimeReproducerCountForYear;
 
-  // Major Metric 2: Service & Option A Peer-to-Peer Care
+  // Major Metric 2: Service & Peer-to-Peer Care
   const peerToPeerCare = computePeerToPeerCareFromRows(
     blessRows,
     calendarYear,

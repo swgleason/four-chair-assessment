@@ -66,7 +66,7 @@ create table if not exists public.bless_upload_snapshots (
   total_prayers integer not null default 0 check (total_prayers >= 0),
   total_listen_events integer not null default 0 check (total_listen_events >= 0),
   total_eat_events integer not null default 0 check (total_eat_events >= 0),
-  -- Maps from CSV column "Total Share events", treated as peer-to-peer care / serving events
+  -- Maps from CSV column "Total Serve events", treated as peer-to-peer care / serving events
   total_share_events integer not null default 0 check (total_share_events >= 0),
   total_story_events integer not null default 0 check (total_story_events >= 0),
   total_homes_adopted integer not null default 0 check (total_homes_adopted >= 0),

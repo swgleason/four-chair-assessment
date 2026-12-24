@@ -177,9 +177,9 @@ describe("analyzeServiceTeamRows", () => {
 });
 
 describe("analyzeBlessLightsRows & getBlessDeltaDirection", () => {
-  it("sums cumulative totals and filters Option A Peer-to-Peer Care by Total Share events > 0 and Last Activity year", () => {
+  it("sums cumulative totals and filters Peer-to-Peer Care by Total Serve events > 0 and Last Activity year", () => {
     const csv = [
-      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Share events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
+      "Light ID,Activity,First name,Last name,Homes Adopted,Homes Prayed for,Total Prayers,Total Listen events,Total Eat events,Total Serve events,Total Story events,Believer homes,Email,Last Activity,Neighborhood,City,State,Zip",
       "L1,active,Stan,Gleason,2,1,10,3,2,4,1,1,stan_gleason@hotmail.com;stan.gleason@gmail.com,2026-03-10,Oak,Oceanside,CA,92054",
       "L2,active,Stan,Gleason,1,1,5,1,1,2,0,0,stan_gleason@hotmail.com,2026-04-01,Oak,Oceanside,CA,92054",
       "L3,active,Old,Year,1,0,2,0,0,5,0,0,old@example.com,2025-12-31,Oak,Oceanside,CA,92054",
@@ -204,7 +204,7 @@ describe("analyzeBlessLightsRows & getBlessDeltaDirection", () => {
       totalBelieverHomes: 1,
     });
 
-    // Only L1+L2 (deduplicated to 1) and L6 (name-only = 1) have Total Share events > 0 AND Last Activity in 2026
+    // Only L1+L2 (deduplicated to 1) and L6 (name-only = 1) have Total Serve events > 0 AND Last Activity in 2026
     expect(result.peerToPeerCareCount).toBe(2);
   });
 

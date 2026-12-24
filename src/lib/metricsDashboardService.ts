@@ -405,7 +405,7 @@ export async function ingestBlessLightsCsv(
     ? previousSnapshot.deltasFromPrevious
     : {};
 
-  // Optional attendance denominator for Option A Peer-to-Peer Care %
+  // Optional attendance denominator for Peer-to-Peer Care %
   const attendanceUpload = await fetchActiveAttendanceUpload(
     client,
     input.calendarYear,

@@ -357,7 +357,7 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain("lights_2026_06.csv");
     expect(markup).toContain("How to Read This Report");
     expect(markup).toContain("Conversions shows");
-    expect(markup).toContain("Option A Peer-to-Peer Care");
+    expect(markup).toContain("Peer-to-Peer Care");
     expect(markup).toContain("BLESS Delta Arrows");
     expect(markup).toContain("People Discipling New Believers");
     expect(markup).toContain("Spiritual Grandparents");
@@ -469,7 +469,7 @@ describe("MetricsDashboard", () => {
     expect(markup).toContain("22.50%");
     expect(markup).toContain("54 / 240 attending");
     expect(markup).toContain("12.5%");
-    expect(markup).toContain("30 lights with Share events");
+    expect(markup).toContain("30 lights with Serve events");
     expect(markup).toContain("lights_2026_06.csv");
     expect(markup).toContain("2026-06-15 14:30 UTC");
     expect(markup).toContain('aria-label="BLESS Snapshot"');
@@ -540,7 +540,7 @@ describe("MetricsDashboard", () => {
       "Total Prayers",
       "Total Listen events",
       "Total Eat events",
-      "Total Share events",
+      "Total Serve events",
       "Total Story events",
     ]) {
       expect(tableMarkup).toContain(`<th>${heading}</th>`);
